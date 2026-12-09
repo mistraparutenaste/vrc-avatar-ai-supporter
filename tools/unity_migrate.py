@@ -447,7 +447,7 @@ def main():
             output = apply(root, args)
     except (WorkflowError, OSError, ValueError, SystemExit) as error:
         output = {"ok": False, "error": str(error)}
-    print(json.dumps(output, ensure_ascii=False, separators=(",", ":")))
+    print(json.dumps(toggle.bounded_output(output), ensure_ascii=False, separators=(",", ":")))
     return 0 if output["ok"] else 1
 
 

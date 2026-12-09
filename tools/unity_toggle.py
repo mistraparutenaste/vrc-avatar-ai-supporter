@@ -68,7 +68,7 @@ LEGACY = {
     "DshMenu.cs": (),  # added in 0.21.0
     "DshPolygon.cs": (),  # added in 0.21.0
     "DshQuest.cs": (),  # added in 0.21.0
-    "DshInspector.cs": (),  # added in 0.22.0
+    "DshInspector.cs": ("b176272976ede8635890d7e85da081b5959bb318",),  # 0.22.0 - 0.26.0
     "DshOptimize.cs": (),  # added in 0.22.0
 }
 HELPERS = tuple(LEGACY)

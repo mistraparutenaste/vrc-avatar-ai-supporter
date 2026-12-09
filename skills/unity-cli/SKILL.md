@@ -1,6 +1,6 @@
 ---
 name: unity-cli
-description: Unity のバッチ実行が失敗したときに読む。エディタの解決、ログの読み方、Library ロック、ライセンス、長い処理のバックグラウンド実行を扱う。
+description: Unity バッチ実行の失敗対応。エディタ解決、ログ解析、Library ロック、長時間実行の監視。
 ---
 
 # Unity バッチモード

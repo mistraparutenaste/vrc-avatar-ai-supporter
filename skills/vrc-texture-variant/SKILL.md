@@ -1,38 +1,20 @@
 ---
 name: vrc-texture-variant
-description: 付属のレイヤー PSD から、衣装・肌・髪・瞳の色違いやロゴ入りのテクスチャを PhotoCraft で作り、別マテリアルとしてメニューで切り替える。色替え・スキン改変・デカールを頼まれたら読む。
+description: 付属 PSD から PhotoCraft で衣装・肌・髪・瞳の色違いやロゴ入りテクスチャを作り切替。
 ---
 
 # 色違い・スキン改変（PSD → バリエーション）
 
-```
-読む（マテリアル → テクスチャ → 元 PSD → レイヤー）
- → レシピを書いてユーザーに確認
- → PhotoCraft で PNG を書き出す（render）
- → 撮影して前後比較（capture）
- → 適用（preview → 確認 → apply）: 複製マテリアル + メニューで切り替え
-```
-
-PSD が無い、またはテクスチャでなく lilToon・Poiyomi の値（主色・影・輪郭線・発光）で変えたいときは `vrc-material-adjust`。
-
-元の PSD、テクスチャ、マテリアルは変えない。成果物はすべて `Assets/DSH/Variants/<名前>/` に入る
-（`recipe.json`、書き出した PNG、複製マテリアル、切り替え用アニメーション）。このフォルダは DSH が管理する。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。CLI は次の形で呼ぶ。
+PSD が無い・マテリアル値だけ変えたい場合は `vrc-material-adjust`。
+元 PSD・テクスチャ・マテリアルは非破壊。成果物はすべて `Assets/DSH/Variants/<名前>/` に生成する（VRCFury で切替）。
 
 ```powershell
 $tex = '<pkg>\tools\unity_texture.py'
-python -B $tex <command> --project '<project>' ...
 ```
 
 ## 0. 前提
 
-- **PhotoCraft**（無料・ローカル、https://getartcraft.com/apps/photocraft）が入っていること。
-  `photocraft-cli.exe` を `%LOCALAPPDATA%\Programs\ArtCraft\PhotoCraft\`、`C:\Program Files\ArtCraft\PhotoCraft\`、PATH の順で探す。
-  別の場所なら環境変数 `PHOTOCRAFT_CLI` にフルパスを入れる。`doctor.ps1` で確認できる。
-- 切り替えには **VRCFury** を使う（衣装トグルと同じ）。
-- Unity を使う手順（materials / capture / uv / apply）は、シーンを保存して Unity を閉じてから行う。
-  初回は `setup-required` が返るので、`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
+- **PhotoCraft**（無料・ローカル、`https://getartcraft.com/apps/photocraft`）が必要。`photocraft-cli.exe` は `%LOCALAPPDATA%\Programs\ArtCraft\PhotoCraft\`、`C:\Program Files\ArtCraft\PhotoCraft\`、PATH の順で探索（別場所は `PHOTOCRAFT_CLI` 環境変数。`doctor.ps1` で確認）。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -128,39 +110,18 @@ python -B $tex preview @v
 python -B $tex apply @v --approved-preview '<preview の値>'
 ```
 
-- preview の `request`（メニュー名、差し替えるテクスチャ、`plannedPaths`）を要約し、明示的な確認を得てから apply する。
-- Git の扱いは衣装トグルと同じ。チェックポイントが無ければ `unity_toggle.py checkpoint` の手順（`vrc-first-run`）に従い、
-  初回コミットは別に確認を取る。DSH が保存したシーンは、手作業の変更が無ければコミットを挟まずに続けられる。
-- apply は、元テクスチャのインポート設定を書き出した PNG にコピーし、元テクスチャを使うマテリアルを複製して差し替え、
-  `DSH Color Variant <名前>` に VRCFury のトグル（マテリアル差し替えのアニメーション）を作る。
-- `unity.sdkVerification.status` が `passed` なら、SDK の前処理でメニューと差し替えが生成された。
-  VRChat で開く位置は `menuLocation`（項目が多いと `Next/Color/...` のように次のページになる）で伝える。
-  VRChat での見た目は、ユーザーが **Build & Test** で確認する。
+- `preview` の `request`（メニュー名・差替テクスチャ・`plannedPaths`）を確認して `apply`（元テクスチャのインポート設定を PNG にコピーし、マテリアル複製＋`DSH Color Variant <名前>` に VRCFury トグルを作成）。
+- `unity.sdkVerification.status` が `passed` なら `menuLocation`（項目が多いと `Next/...`）を伝え、見た目は **Build & Test** で確認してもらう。
 
 ## 6. 一覧と削除
 
-作った色違いを確認する（Unity 不要、ファイルは変えない）:
-
 ```powershell
 python -B $tex list --project '<project>'
+python -B $tex remove --project '<project>' --scene 'Assets/Avatar.unity' --avatar 'Avatar' --variant Hoodie_Blue [--approved-preview '<値>'] [--keep-files]
 ```
 
-`variants[]` に、メニュー名、`exclusiveTag`、差し替えるテクスチャ、書き出しの状態（`render`: `current` / `stale` / `missing`）、
-トグルが入っているシーン（`scenes`）、同時オンで衝突する色違い（`overlappingVariants`）が出る。
-
-色違いを外す。`--approved-preview` を付けないと、何をするかだけを返す:
-
-```powershell
-$r = @('--project', '<project>', '--scene', 'Assets/Avatar.unity', '--avatar', 'Avatar', '--variant', 'Hoodie_Blue')
-python -B $tex remove @r
-python -B $tex remove @r --approved-preview '<preview の値>'
-```
-
-- 既定では、シーンからトグルを外し、`Assets/DSH/Variants/<名前>/`（レシピ、PNG、マテリアル、アニメーション）を
-  Unity 経由で `.meta` ごと削除する。メニューから外すだけでレシピと書き出したファイルを残すなら `--keep-files` を付ける。
-- 削除の前に、`toggleInScene`、`plannedPaths`、`fileCount` を伝えて明示的な確認を取る。Git で記録済みのファイルなら、Git から復元できる。
-- ほかの Prefab やマテリアルが色違いのファイルを使っていると、`otherReferences` を返して止まる。
-  Unity で元に戻してもらうか、`--keep-files` にする。
+- `list` は `render`（`current`/`stale`/`missing`）、`scenes`、`overlappingVariants` を返す。
+- `remove` は `toggleInScene`・`plannedPaths`・`fileCount` を確認してから実行（既定でトグルと `Assets/DSH/Variants/<名前>/` を `.meta` ごと削除、`--keep-files` でファイル維持）。他 Prefab/マテリアルから参照されていれば `otherReferences` で止まる。
 
 ## 部位ごとの注意
 

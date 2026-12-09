@@ -1,47 +1,13 @@
 ---
 name: vrc-edit-script
-description: 同梱のコマンドで足りない改変を、Unity Editor スクリプトとして書いてバッチモードで適用する手順。冪等な書き方、結果 JSON、巻き戻し、YAML と .meta を壊さない制約を扱う。
+description: 同梱コマンド外の改変を Unity Editor スクリプトでバッチ適用。冪等性・結果 JSON・安全制約。
 ---
 
 # Editor スクリプトで改変を適用する
 
-トグル、色違い、マテリアルの値、体型、小物・髪・衣装の取り付け、Blender のモデルは、それぞれのスキルの同梱コマンドで適用する
-（レシピの検証、preview → 確認 → apply、取り外しの記録まで行う）。このスキルは、それらで足りない改変
-（新しい揺れ物への PhysBone の追加、コンタクト / SPS、MA のメニューの組み替え、既存のアニメーター、アバターをシーンに置くなど）だけに使う。
-使う前に、同梱のコマンドで足りない理由をユーザーに伝える。
+同梱コマンドがある改変は該当スキルを優先し、対象外（新規 PhysBone、コンタクト/SPS、MA メニュー部品組み替え、既存アニメーター、アバター prefab のシーン配置等）のみこの手順を使う。使用前に同梱コマンドで足りない理由をユーザーに伝える。
 
-この経路の流れ:
-
-```
-設計 → C# を書く → バッチモードで実行 → 結果 JSON を読む → git 差分を確認
-```
-
-シーン/プレハブの YAML を直接書き換えてはいけない。GUID と参照が壊れて復旧できなくなる。
-
-## 0. パッケージの場所
-
-このスキルの 2 階層上がパッケージルート。ツールはそこからの相対で呼ぶ。
-
-```
-<pkg>/skills/vrc-edit-script/SKILL.md   ← ここ
-<pkg>/tools/unity-run.ps1
-<pkg>/templates/Editor/DshApply.cs
-```
-
-`<pkg>` はパッケージ（プラグイン）のルート。
-
-- DSH: 通常 `%USERPROFILE%\.dsh\profiles\<profile>\node_modules\dsh-vrc-unity-supporter`
-- Claude Code: `${CLAUDE_PLUGIN_ROOT}`（プラグインのインストール先）
-- Codex: 通常 `%USERPROFILE%\.codex\plugins\cache\<marketplace>\dsh-vrc-unity-supporter\<version>`。`${CLAUDE_PLUGIN_ROOT}` は設定されないので、このファイルの場所から求める
-
-分からなければ `doctor.ps1` が表示する。
-
-スクリプトは署名されていないため、Windows の既定（RemoteSigned）では**直接実行できない**。
-必ず次の形で呼ぶ。
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<pkg>\tools\unity-run.ps1" -Project "<proj>" -Method "<...>"
-```
+シーン/プレハブの YAML 直接編集は厳禁（GUID と参照が壊れる）。PowerShell スクリプトは未署名のため必ず `powershell -NoProfile -ExecutionPolicy Bypass -File "<pkg>\tools\unity-run.ps1" -Project "<proj>" -Method "<...>"` で呼ぶ（`<pkg>` 不明時は `doctor.ps1` で確認）。
 
 ## 1. 守る制約
 

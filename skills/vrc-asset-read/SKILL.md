@@ -1,20 +1,11 @@
 ---
 name: vrc-asset-read
-description: Unity を開かずにプロジェクトを読む（unity_inspect.py）。階層、GUID の参照元、参照切れ、導入済みパッケージを調べる。構造の把握や「なぜか動かない」の切り分けに使う。
+description: Unity を開かずに階層・GUID 参照・参照切れ・導入パッケージを調べる（unity_inspect.py）。
 ---
 
 # プロジェクトを開かずに読む
 
-`unity_inspect.py` は Unity を起動せず、`Assets/` と `Packages/` の YAML と `.meta` を読む。
-速く、Library ロックを取らず、Unity が起動中でも使える。
-
-## 0. ツールの場所
-
-このスキルの 2 階層上がパッケージルート（`<pkg>`）。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい（Codex にはこの変数がないので、このファイルの場所から求める）。
-
-```powershell
-python <pkg>/tools/unity_inspect.py --help
-```
+`unity_inspect.py` は Unity を起動せず `Assets/`・`Packages/` の YAML と `.meta` を読む（高速・ロック不要・Unity 起動中でも可）。詳細は `python -B <pkg>/tools/unity_inspect.py --help`。
 
 ## 1. まず全体像: `report`
 

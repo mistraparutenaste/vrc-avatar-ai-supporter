@@ -29,7 +29,8 @@ namespace DSH.Editor
             public string field = "";         // only properties whose path or label contains this
             public string find = "";          // Find: component type name (part of it is enough)
             public bool hidden = false;       // also properties the Inspector hides
-            public int maxProperties = 400;
+            public bool tooltips = false;     // include Inspector tooltips (off by default to save context)
+            public int maxProperties = 150;
             public int maxDepth = 6;
             public int arrayItems = 20;
         }
@@ -221,12 +222,12 @@ namespace DSH.Editor
                 if (filter.Length > 0 && it.propertyPath.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0 &&
                     it.displayName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 if (budget-- <= 0) { truncated = true; break; }
-                rows.Add(Describe(it, avatar));
+                rows.Add(Describe(it, avatar, request.tooltips));
             }
             return rows;
         }
 
-        private static Dictionary<string, object> Describe(SerializedProperty p, Transform avatar)
+        private static Dictionary<string, object> Describe(SerializedProperty p, Transform avatar, bool includeTooltips)
         {
             var row = new Dictionary<string, object>
             {
@@ -237,7 +238,7 @@ namespace DSH.Editor
             if (value != null) row["value"] = value;
             if (p.isArray && p.propertyType != SerializedPropertyType.String) row["size"] = p.arraySize;
             if (p.prefabOverride) row["override"] = true;
-            if (!string.IsNullOrEmpty(p.tooltip)) row["tooltip"] = p.tooltip.Length > 200 ? p.tooltip.Substring(0, 200) + "..." : p.tooltip;
+            if (includeTooltips && !string.IsNullOrEmpty(p.tooltip)) row["tooltip"] = p.tooltip.Length > 200 ? p.tooltip.Substring(0, 200) + "..." : p.tooltip;
             return row;
         }
 

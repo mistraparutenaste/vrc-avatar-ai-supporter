@@ -1,31 +1,15 @@
 ---
 name: vrc-inspector
-description: Unity の Inspector に出ている値を、表示名・保存名・Prefab からの変更つきで読む（unity_inspector.py）。設定値やコンポーネントの場所を聞かれたら、推測せずにこれで読む。
+description: Unity Inspector の表示名・値・Prefab 上書きを実測取得（unity_inspector.py）。
 ---
 
 # Inspector の値を読む
 
-`unity_inspector.py` は Unity をバッチで開き、コンポーネントの SerializedObject を読む。Inspector が表示するのと
-同じ保存済みの値（Prefab の値に、シーンでの上書きを重ねたもの）が、Inspector と同じ表示名で出る。
-**ファイルは変えない。** シーンは保存して Unity を閉じてから使う。
-
-YAML を読む `vrc-asset-read` との違い:
-
-| | `vrc-asset-read`（YAML） | `vrc-inspector`（Unity） |
-|---|---|---|
-| Unity | 起動しない（速い、開いたままでもよい） | バッチで起動する（プロジェクトにより数十秒〜数分） |
-| Prefab のアバター | シーンの上書き分しか見えない | Prefab の値と上書きを重ねた、Inspector と同じ値 |
-| 表示 | `m_` の保存名、GUID | Inspector の表示名、enum の表示名、アセットのパス |
-
-階層やどのアセットを参照しているかは `vrc-asset-read`、**項目の値**はこちらで読む。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+`unity_inspector.py` は Unity バッチでコンポーネントの SerializedObject を読み、Prefab 値＋シーン上書き後の保存値を Inspector と同じ表示名で返す（非破壊、Unity を閉じて実行）。階層や参照探索は `vrc-asset-read`（YAML・高速）、**項目の値**はこちらを使う。
 
 ```powershell
 $ins = '<pkg>\tools\unity_inspector.py'
 ```
-
-初回は `setup-required` が返る。`plannedPaths`（`Assets/DSH/Editor/` の補助スクリプト）を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. どこにあるかを探す: `find`
 
@@ -51,8 +35,8 @@ python -B $ins read --project '<project>' --scene 'Assets/Avatar.unity' --avatar
 | `--path` | アバターからの相対パス。省くとアバターのルート |
 | `--component` | 型名にこれを含むコンポーネントだけ |
 | `--field` | 表示名か保存名にこれを含む項目だけ（`--field Pull`） |
-| `--hidden` | Inspector が隠している項目も出す（ふつうは不要） |
-| `--max-properties` / `--max-depth` / `--array-items` | 出す量の上限（既定 400 / 6 / 20）。`truncated` が true なら絞り込む |
+| `--hidden` / `--tooltips` | 非表示項目・tooltip を含める（ふつうは不要） |
+| `--max-properties` / `--max-depth` / `--array-items` | 出す量の上限（既定 150 / 6 / 20）。`truncated` が true なら絞り込む |
 
 出力:
 
@@ -72,7 +56,7 @@ python -B $ins read --project '<project>' --scene 'Assets/Avatar.unity' --avatar
 | `value` | 値。enum は表示名、色は `#RRGGBBAA (r, g, b, a)`、参照は `名前 (型) Assets/...`、アバター内なら `avatar:パス`、ほかのシーンのオブジェクトは `scene:パス`、空は `None`、参照切れは `Missing` |
 | `size` | 配列・リストの要素数 |
 | `override` | Prefab の値からシーンで変えた項目 |
-| `tooltip` | Inspector でマウスを乗せると出る説明 |
+| `tooltip` | `--tooltips` 指定時のみ、Inspector のツールチップ説明 |
 
 ## 3. 答え方
 

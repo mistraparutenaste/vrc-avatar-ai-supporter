@@ -1,28 +1,15 @@
 ---
 name: vrc-shape-adjust
-description: FBX を変えずに、シェイプキーで体型・顔を変え、衣装を体型に追従させ（MA Blendshape Sync）、服の下の体をビルド時に消す（AAO）。体型調整・貫通・はみ出しを頼まれたら読む。
+description: FBX 非破壊でシェイプキー体型調整、MA 衣装追従（Blendshape Sync）、AAO 体削除。
 ---
 
 # 形の調整（シェイプキー・衣装の追従・隠れる部分の削除）
 
-```
-読む（シェイプキーと既存の連動を一覧）
- → レシピを書いて確認
- → 撮影して前後比較（SDK ビルド後の見た目と三角形数）
- → 適用（preview → 確認 → apply、SDK 検証）
-```
-
-元の FBX は変えない。変更はシーンに保存されるシェイプキーの値と、追加するコンポーネントだけ。
-レシピは `Assets/DSH/Shapes/<名前>/recipe.json` に置く（DSH が管理するフォルダ）。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+元 FBX 非破壊。シーン上のシェイプキー値と追加コンポーネントのみ変更する。レシピは `Assets/DSH/Shapes/<名前>/recipe.json`。
 
 ```powershell
 $shape = '<pkg>\tools\unity_shape.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -91,18 +78,12 @@ python -B $shape preview @a
 python -B $shape apply @a --approved-preview '<preview の値>'
 ```
 
-- preview の `summary`（値の数、追従するキーの数、消すキーの数）と `plannedPaths` を伝え、明示的な確認を得てから apply する。
-- Git の扱いは衣装トグル・色違いと同じ（チェックポイントが必要、DSH が保存したシーンはコミットなしで続けられる）。
-- apply は、保存後にシーンを読み直してもう一度レシピを当て、何も変わらないことを確かめる（`unity.applied` が今回の変更）。
-- `unity.sdkVerification` に、シーン上とビルド後の三角形数が出る。性能ランクへの影響は `vrc-perf-budget` で判断する。
-- 元に戻すときは `remove` を使う。apply が `.dsh/shapes/<名前>.json` に記録した分（変える前の値、DSH が足した追従・削除のキーとコンポーネント）だけを戻し、作者が最初から入れていた連動は残す。レシピのファイルは残る。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`unity.sdkVerification` の三角形数で `vrc-perf-budget` への影響を確認。
+- 元に戻す `remove` は `.dsh/shapes/<名前>.json` に記録した DSH 変更分のみ復元し、作者既存の連動は残す（記録が無い場合は Git で復元）。
 
 ```powershell
-python -B $shape remove --project '<project>' --scene 'Assets/Avatar.unity' --avatar 'Avatar' --recipe Fit_Hoodie
-python -B $shape remove --project '<project>' --scene 'Assets/Avatar.unity' --avatar 'Avatar' --recipe Fit_Hoodie --approved-preview '<値>'
+python -B $shape remove --project '<project>' --scene 'Assets/Avatar.unity' --avatar 'Avatar' --recipe Fit_Hoodie [--approved-preview '<値>']
 ```
-
-  `--approved-preview` なしでは `summary`（戻す値・追従・削除の数）だけを返すので、伝えて確認を取ってから実行する。記録が無い（この版より前に適用した、別のコピーで適用した）ときは止まるので、Git でシーンを復元する（`vrc-first-run` の復元の注意を参照）。
 
 ## 注意
 

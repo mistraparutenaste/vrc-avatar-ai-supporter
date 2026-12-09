@@ -1,40 +1,23 @@
 ---
 name: vrc-optimize
-description: ビルド時の軽量化。AAO の Trace and Optimize（メッシュ統合、不要ボーン削除）と TexTransTool（テクスチャ縮小、マテリアル統合）をファイルを変えずに付ける。軽量化やテクスチャ削減を頼まれたら読む。
+description: ビルド時軽量化。AAO（メッシュ統合・不要ボーン削除）と TexTransTool（テクスチャ縮小・統合）。
 ---
 
 # 軽量化（ビルド時、非破壊）
 
-```
-読む（マテリアルとテクスチャ、メッシュ、ボーン、ランク、ツールの有無）
- → レシピを書いて確認
- → try（ビルドした前後の数を比べる、保存しない）／ capture（前後の画像）
- → 適用（preview → 確認 → apply --verify-sdk）
-```
+FBX・マテリアル・テクスチャは非破壊。シーンに部品のみ付け、ビルド時に軽量化される。レシピは `Assets/DSH/Optimize/<名前>/recipe.json`。
 
-プロジェクトの FBX・マテリアル・テクスチャは変えない。シーンには部品だけを付け、アップロードのビルドで
-軽くしたコピーが使われる。レシピは `Assets/DSH/Optimize/<名前>/recipe.json` に置く。
-
-| 手段 | 使うツール | 下がる項目 |
+| 手段 | 使うツール（VCC/ALCOM で導入、DSH は入れない） | 下がる項目 |
 |---|---|---|
-| `traceAndOptimize` | **Avatar Optimizer**（AAO、`com.anatawa12.avatar-optimizer`）の Trace and Optimize をアバターのルートに付ける | Skinned Meshes、Bones、PhysBone、使われないオブジェクト・シェイプキー |
-| `textures` | **TexTransTool**（TTT、`net.rs64.tex-trans-tool`）の AtlasTexture。マテリアルごとに指定の大きさへ縮める | Texture Memory |
-| `atlas` | TTT の AtlasTexture。名前を挙げたマテリアルのテクスチャを 1 枚にまとめ、`merge` で 1 つのマテリアルにする | Material Slots、Texture Memory |
+| `traceAndOptimize` | **AAO**（`com.anatawa12.avatar-optimizer`、`https://vpm.anatawa12.com/vpm.json`） | Skinned Meshes、Bones、PhysBone、未使用オブジェクト/シェイプキー |
+| `textures` | **TTT**（`net.rs64.tex-trans-tool`、`https://vpm.rs64.net/vpm.json`）AtlasTexture でマテリアル別縮小 | Texture Memory |
+| `atlas` | TTT AtlasTexture でテクスチャ統合、`merge` でマテリアル統合 | Material Slots、Texture Memory |
 
-どちらも VCC/ALCOM で入れてもらう（DSH は入れない）。AAO は `https://vpm.anatawa12.com/vpm.json`、
-TTT は `https://vpm.rs64.net/vpm.json` のリポジトリにある。使う手段のツールだけでよい。
-
-まず `vrc-perf-budget` の考え方に沿い、ランクを決めている項目（`limitedBy`）に効く手段を選ぶ。三角形数なら `vrc-polygon`、
-Quest 版は `vrc-quest`（Android ではテクスチャを VQT が縮める）。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+まず `vrc-perf-budget` の `limitedBy` に効く手段を選ぶ（三角形数は `vrc-polygon`、Quest 版は `vrc-quest`）。
 
 ```powershell
 $op = '<pkg>\tools\unity_optimize.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -108,11 +91,7 @@ python -B $op remove @a                                  # 戻す内容だけを
 python -B $op remove @a --approved-preview '<値>'
 ```
 
-- preview の `summary` と `plannedPaths` を伝え、明示的な確認を得てから apply する。Git の扱いは衣装トグルと同じ。
-- apply はアバターのルートに Trace and Optimize を、アバターの直下に `DSH Optimize <名前>` を作り、その子にアトラスごとの AtlasTexture を付ける。
-- `--verify-sdk` は、DSH の部品を外したビルドとシーンのままのビルドを比べる。`unity.sdkVerification.changes` に前後、
-  `rank."sdkVerification.countsAfterBuild"` にビルド後のランク。TTT が縮めも統合もしなかったときは失敗にする。
-  Trace and Optimize だけで数が変わらないときは `inconclusive`（もう軽い、または AAO が動いていない）。
-- すでにユーザーが付けた Trace and Optimize があるときは、それを使い、DSH は付けない（`aaoOptions` は書けない）。
-- レシピを書き換えて apply すると、アトラスを作り直す。remove は DSH が付けた Trace and Optimize と `DSH Optimize <名前>` を外す。レシピのファイルは残る。
-- 最終のランクは、アップロード前に SDK の Builder で確かめてもらう。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`（ルートに Trace and Optimize、直下に `DSH Optimize <名前>` を作成）。
+- `--verify-sdk` は DSH 部品有無を比較（`unity.sdkVerification.changes`、`rank."sdkVerification.countsAfterBuild"`）。TTT が何も変えなければ失敗、AAO のみで変化なしなら `inconclusive`。
+- ユーザー既存の Trace and Optimize がある場合はそれを利用し新規追加しない（`aaoOptions` 不可）。
+- レシピ変更後の再 `apply` でアトラス再生成。`remove` は DSH 追加分のみ外しレシピは残す。最終ランクは SDK Builder で確認してもらう。

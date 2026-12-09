@@ -1,34 +1,16 @@
 ---
 name: vrc-polygon
-description: Meshia でビルド時にポリゴン数（三角形数）を減らす。アバター全体の目標か、メッシュごとの割合を決め、顔と小さなメッシュは残す。FBX は変えない。ポリゴン削減、三角形数を減らして性能ランクを上げたいと頼まれたら読む。
+description: Meshia でビルド時にポリゴン数（三角形数）を削減し性能ランクを上げる（FBX 非破壊）。
 ---
 
 # ポリゴン削減
 
-```
-読む（メッシュごとの三角形数、顔のメッシュ、ランク）
- → レシピを書いて確認
- → 撮影（ビルド後の前後比較）
- → 適用（preview → 確認 → apply、SDK 検証で削減後の三角形数）
-```
-
-FBX とメッシュのアセットは変えない。各メッシュに Meshia Mesh Simplifier（NDMF）を付け、アップロードのビルドで
-減らしたコピーが使われる。レシピは `Assets/DSH/Polygons/<名前>/recipe.json` に置く。
-**Meshia**（Meshia Mesh Simplification、`com.ramtype0.meshia.mesh-simplification`）が要る。
-入っていないときは、VCC/ALCOM でリポジトリ `https://ramtype0.github.io/VpmRepository/` を足して入れてもらう（DSH は入れない）。
-
-まず `vrc-perf-budget` の考え方に沿う。三角形数で決まっているランクにだけ効く。Skinned Mesh やマテリアル数で
-決まっているときは、Avatar Optimizer の統合が先（`vrc-perf-budget` §3）。服の下で見えない体は削減より
-`vrc-shape-adjust` の削除が良い（見た目が変わらない）。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+FBX・メッシュ非破壊。各メッシュに Meshia Mesh Simplifier（NDMF）を付けビルド時に削減する。レシピは `Assets/DSH/Polygons/<名前>/recipe.json`。
+**Meshia**（`com.ramtype0.meshia.mesh-simplification`、`https://ramtype0.github.io/VpmRepository/`）を VCC/ALCOM で導入済みであること。三角形数が `limitedBy` のときのみ使用（Skinned Mesh / マテリアル数は `vrc-optimize`、服の下の体は `vrc-shape-adjust` が先）。
 
 ```powershell
 $pg = '<pkg>\tools\unity_polygon.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -83,10 +65,5 @@ python -B $pg remove @a                                  # 戻す内容だけを
 python -B $pg remove @a --approved-preview '<値>'
 ```
 
-- preview の `summary` と `plannedPaths` を伝え、明示的な確認を得てから apply する。Git の扱いは衣装トグルと同じ。
-- apply の `unity.targets` に、メッシュごとの前後の三角形数が出る。`unity.sdkVerification.renderers` にビルド後の三角形数、
-  `rank."sdkVerification.countsAfterBuild"` にビルド後のランク。Avatar Optimizer がメッシュを統合したときは
-  メッシュごとの数が取れず `inconclusive` になる（全体の数は `countsAfterBuild` で見る）。
-- レシピを書き換えて apply すると、目標を付け直す。レシピから外したメッシュは元に戻る。
-- remove は DSH が付けた Meshia を外し、変えた目標を元の値に戻す。レシピのファイルは残る。
-- 最終のランクは、アップロード前に SDK の Builder で確かめてもらう。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`unity.targets` に前後、`unity.sdkVerification.renderers` と `rank."sdkVerification.countsAfterBuild"` にビルド後が出る（AAO がメッシュ統合するとメッシュ別は `inconclusive`、全体は `countsAfterBuild` で見る）。
+- 再 `apply` で目標を再設定（除外メッシュは復元）。`remove` は DSH 追加 Meshia と変更値を戻しレシピは残す。最終ランクは SDK Builder で確認してもらう。

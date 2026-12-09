@@ -223,34 +223,37 @@ if (-not (Test-Path $agyRulesPath)) {
     $problems.Add('rules/AGENTS.md exceeds Antigravity 24,000-byte per-file rule limit')
 }
 
-# 9. skill routing stays in step: each agent's entry skill / rules file names every shared skill,
-#    every skill the DSH persona tells the agent to load exists, and descriptions stay short
-#    (long descriptions crowd the Claude Code skill listing).
+# 9. skill references and descriptions stay healthy and compact:
+#    - entry files and cordis.patch.yml never reference non-existent skills
+#    - local references/ and assets/ links inside SKILL.md resolve to existing files
+#    - skill descriptions stay concise (<= 80 chars) so always-on system prompt lists stay lean
 $sharedSkills = @(Get-ChildItem (Join-Path $root 'skills') -Directory | ForEach-Object Name)
-foreach ($entryRel in @('claude/skills/vrc-avatar/SKILL.md', 'codex/skills/vrc-avatar/SKILL.md', 'rules/AGENTS.md')) {
+foreach ($entryRel in @('claude/skills/vrc-avatar/SKILL.md', 'codex/skills/vrc-avatar/SKILL.md', 'rules/AGENTS.md', 'cordis.patch.yml')) {
     $entryPath = Join-Path $root $entryRel
     if (-not (Test-Path $entryPath)) { $problems.Add("missing: $entryRel"); continue }
     $entry = Get-Content $entryPath -Raw -Encoding UTF8
-    foreach ($name in $sharedSkills) {
-        if ($entry -cnotmatch ('`' + [regex]::Escape($name) + '`')) {
-            $problems.Add("$entryRel does not route to skill: $name")
-        }
-    }
-}
-if (Test-Path $patchPath -PathType Leaf) {
-    foreach ($m in [regex]::Matches($patch, 'load the (?<name>[a-z0-9-]+) skill')) {
-        if ($sharedSkills -notcontains $m.Groups['name'].Value) {
-            $problems.Add("cordis.patch.yml: persona loads a skill that does not exist: $($m.Groups['name'].Value)")
+    foreach ($m in [regex]::Matches($entry, '\b(?<name>vrc-[a-z0-9-]+|unity-cli)\b')) {
+        $name = $m.Groups['name'].Value
+        if ($name -in @('vrc-avatar', 'vrc-unity', 'vrc-get', 'vrc-unity-supporter', 'vrc-quest-tools')) { continue }
+        if ($sharedSkills -notcontains $name) {
+            $problems.Add("$entryRel references a skill that does not exist: $name")
         }
     }
 }
 foreach ($dir in $skillDirs) {
     $skill = Join-Path $dir.FullName 'SKILL.md'
     if (-not (Test-Path $skill)) { continue }
+    $content = Get-Content $skill -Raw -Encoding UTF8
     $line = Get-Content $skill -TotalCount 6 -Encoding UTF8 | Where-Object { $_ -match '^description:' } | Select-Object -First 1
     if (-not $line) { $problems.Add("SKILL.md has no description: $($dir.Name)"); continue }
     $length = ($line -replace '^description:\s*', '').Length
-    if ($length -gt 130) { $problems.Add("SKILL.md description is $length characters (keep it to 130): $($dir.Name)") }
+    if ($length -gt 80) { $problems.Add("SKILL.md description is $length characters (keep it to 80): $($dir.Name)") }
+    foreach ($m in [regex]::Matches($content, '\]\((?<rel>(?:references|assets)/[^)\s]+)\)')) {
+        $target = Join-Path $dir.FullName $m.Groups['rel'].Value
+        if (-not (Test-Path $target -PathType Leaf)) {
+            $problems.Add("$($dir.Name)/SKILL.md links missing file: $($m.Groups['rel'].Value)")
+        }
+    }
 }
 
 if ($problems.Count -eq 0) {

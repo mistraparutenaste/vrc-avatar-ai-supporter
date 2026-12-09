@@ -1,28 +1,15 @@
 ---
 name: vrc-proportion
-description: ビューポイント（一人称の目線）の位置と、頭・手などボーン単位の大きさを変える。目線のずれ、頭を大きく・手を小さくしたいと頼まれたら読む。
+description: 一人称ビューポイント（目線）の位置調整と、頭・手などボーン単位の大きさ変更。
 ---
 
 # ビューポイントと部分的な大きさ
 
-```
-読む（今のビューポイント、目の位置、大きさを変えたボーン）
- → レシピを書いて確認
- → 撮影して前後比較（目線の位置に赤い印）
- → 適用（preview → 確認 → apply、SDK 検証）
-```
-
-FBX は変えない。ビューポイントは Avatar Descriptor の値、大きさはボーンのスケール（シーンのオーバーライド）か
-Modular Avatar Scale Adjuster で変える。レシピは `Assets/DSH/Proportions/<名前>/recipe.json` に置く。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+FBX 非破壊。ビューポイントは Avatar Descriptor、大きさはボーンスケール（シーンオーバーライド）か MA Scale Adjuster で変更。レシピは `Assets/DSH/Proportions/<名前>/recipe.json`。
 
 ```powershell
 $pr = '<pkg>\tools\unity_proportion.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -77,6 +64,4 @@ python -B $pr remove @a                                   # 戻す内容だけ�
 python -B $pr remove @a --approved-preview '<値>'
 ```
 
-- preview の `summary` と `plannedPaths` を伝え、明示的な確認を得てから apply する。Git の扱いは体型調整と同じ。
-- remove は `.dsh/proportions/<名前>.json` に記録した分（前のビューポイント、前のボーンのスケール、DSH が足した Scale Adjuster）だけを戻す。
-- 一人称での見え方（目線の高さ、手の大きさ）は、Gesture Manager か VRChat で確かめてもらう。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`remove` は `.dsh/proportions/<名前>.json` に記録した DSH 変更分のみ復元。一人称の見え方は Gesture Manager / VRChat で確認してもらう。

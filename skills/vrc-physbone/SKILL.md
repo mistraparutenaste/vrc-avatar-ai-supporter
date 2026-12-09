@@ -1,29 +1,15 @@
 ---
 name: vrc-physbone
-description: 髪・スカート・しっぽの揺れ方、掴める・ポーズできるかを PhysBone の値で変え、脚などにコライダーを足して貫通を防ぐ。揺れ物の調整を頼まれたら読む。
+description: 髪・スカート・しっぽの PhysBone 揺れ調整、掴み/ポーズ設定、脚などへのコライダー追加。
 ---
 
 # 揺れ物の調整（PhysBone）
 
-```
-読む（PhysBone とコライダーを一覧）
- → 今の揺れを測る（simulate）
- → レシピを書いて、メモリ上で試して比べる（simulate --recipe --compare）
- → 適用（preview → 確認 → apply、SDK 検証）
- → 最後の見た目は Gesture Manager か VRChat で見てもらう
-```
-
-元の prefab は変えない。値はシーンのオーバーライドとして保存し、コライダーは Humanoid のボーンの下に
-`DSH Collider <レシピ名> <名前>` として足す。レシピは `Assets/DSH/PhysBones/<名前>/recipe.json` に置く（DSH が管理するフォルダ）。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+元 prefab 非破壊。値はシーンオーバーライド保存、コライダーは Humanoid ボーン下に `DSH Collider <レシピ名> <名前>` として追加。レシピは `Assets/DSH/PhysBones/<名前>/recipe.json`。
 
 ```powershell
 $pb = '<pkg>\tools\unity_physbone.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -114,17 +100,13 @@ python -B $pb preview @a --verify-sdk
 python -B $pb apply @a --verify-sdk --approved-preview '<preview の値>'
 ```
 
-- preview の `summary`（変える PhysBone の数、値の数、コライダーの数）と `plannedPaths` を伝え、明示的な確認を得てから apply する。
-- `unity.applied` に変えた値（前 → 後）、`unity.countsBefore` / `counts` に性能ランクの項目の前後が出る。
-- Git の扱いは衣装トグル・体型調整と同じ。
-- 揺れ方は撮影では分からない。適用後、Gesture Manager（Play モード）で髪やスカートを揺らして確かめてもらう（`vrc-verify`）。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`unity.applied` に変更前後、`unity.countsBefore`/`counts` に性能ランク項目の前後が出る。適用後は Gesture Manager（Play モード）で実揺れを確認してもらう（`vrc-verify`）。
 
 ## 5. 元に戻す
 
 ```powershell
-python -B $pb remove @a
-python -B $pb remove @a --approved-preview '<値>'
+python -B $pb remove @a [--approved-preview '<値>']
+python -B $pb recipes --project '<project>'
 ```
 
-apply が `.dsh/physbones/<名前>.json` に記録した分（変える前の値、足したコライダーとその登録）だけを戻す。
-戻した値が prefab と同じなら、シーンのオーバーライドも外す。`python -B $pb recipes` でレシピと適用先のシーンを一覧にできる。
+`.dsh/physbones/<名前>.json` に記録した分だけを戻す（prefab と同値ならシーンオーバーライドも外す）。

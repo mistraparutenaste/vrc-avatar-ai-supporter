@@ -112,12 +112,16 @@ class InspectorOptimizeWorkflowTests(unittest.TestCase):
         allowed = set(re.findall(r"'(Dsh\w+\.cs)'", run))
         self.assertEqual(allowed, set(unity_toggle.HELPERS), "unity-run.ps1 must allow exactly the bundled helpers")
 
-    def test_new_skills_are_listed_in_every_entry_skill(self):
-        for path in ("claude/skills/vrc-avatar/SKILL.md", "codex/skills/vrc-avatar/SKILL.md", "cordis.patch.yml",
-                     "skills/vrc-avatar-edit/SKILL.md"):
-            text = (ROOT / path).read_text(encoding="utf-8")
-            for skill in ("vrc-optimize", "vrc-inspector"):
-                self.assertIn(skill, text, f"{path} does not mention {skill}")
+    def test_new_skills_have_compact_frontmatter_and_design_reference(self):
+        for skill in ("vrc-optimize", "vrc-inspector"):
+            skill_md = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn(f"name: {skill}", skill_md)
+            m = re.search(r"^description:\s*(.+)$", skill_md, re.M)
+            self.assertIsNotNone(m)
+            self.assertLessEqual(len(m.group(1).strip()), 80)
+        design_text = (ROOT / "skills" / "vrc-avatar-edit" / "SKILL.md").read_text(encoding="utf-8")
+        for skill in ("vrc-optimize", "vrc-inspector"):
+            self.assertIn(skill, design_text, f"skills/vrc-avatar-edit/SKILL.md does not mention {skill}")
 
     def test_migrate_knows_optimize_recipes(self):
         sys.path.insert(0, str(base.TOOLS))

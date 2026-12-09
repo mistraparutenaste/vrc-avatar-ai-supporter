@@ -1,31 +1,15 @@
 ---
 name: vrc-expression
-description: ハンドジェスチャーの表情、メニューで選ぶ表情の固定、ほほ染め・涙などのシェイプキーのトグルを作る。表情の差し替え・固定・追加を頼まれたら読む。
+description: ハンドジェスチャー表情・メニュー固定表情・ほほ染めや涙などのシェイプキートグルを作成・差し替え。
 ---
 
 # 表情の改変
 
-```
-読む（顔のシェイプキーと、作者のジェスチャー表情）
- → レシピを書いて確認
- → 撮影（表情ごとの顔）
- → 適用（preview → 確認 → apply、SDK 検証）
- → Gesture Manager で確かめてもらう
-```
-
-アバターのアニメーターは変えない。DSH はレシピのフォルダの `Generated/` に FX のコントローラー・アニメーション・メニューを作り、
-アバターの下の `DSH Expression <名前>` に Modular Avatar の Merge Animator・Parameters・Menu Installer を付ける。
-作者の表情レイヤーは残り、DSH のレイヤーがその後ろに入るので、**レシピに書いたシェイプキーだけ** DSH が上書きする。
-レシピは `Assets/DSH/Expressions/<名前>/recipe.json` に置く。Modular Avatar が必要。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+アバター既存アニメーターは非破壊。レシピフォルダの `Generated/` に FX・アニメーション・メニューを生成し、`DSH Expression <名前>` に MA（Merge Animator / Parameters / Menu Installer）で追加する。DSH レイヤーは作者レイヤーの後ろに入るため**レシピに書いたシェイプキーだけ**上書きする。レシピは `Assets/DSH/Expressions/<名前>/recipe.json`、Modular Avatar 必須。
 
 ```powershell
 $ex = '<pkg>\tools\unity_expression.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -95,8 +79,5 @@ python -B $ex remove @a                                  # 外す内容だけを
 python -B $ex remove @a --approved-preview '<値>'
 ```
 
-- preview の `summary`、`parameterBudget`、`plannedPaths` を伝え、明示的な確認を得てから apply する。Git の扱いは衣装トグルと同じ。
-- `unity.sdkVerification` に、ビルド後の FX にある DSH のレイヤー、アニメーションの届く先、`layerOrder`（DSH のレイヤーが作者のジェスチャーレイヤーより後ろにあるか）、メニューの位置が出る。
-- レシピを書き換えて apply すると、`Generated/` を作り直す。
-- 適用したら、`vrc-verify` §3 の再生テスト（`unity_playback.py test --auto`）で、ビルド後に表情・メニュー・「置く」が動くかを確かめてから、ユーザーに Gesture Manager での確認を頼む。
-- remove は `DSH Expression <名前>` と `Generated/` を消す。レシピのファイルは残る。`python -B $ex recipes` でレシピと適用先のシーンを一覧にできる。
+- `preview` の `summary`・`parameterBudget`・`plannedPaths` を確認して `apply`。`unity.sdkVerification` で `layerOrder`（作者より後ろか）やメニュー位置を確認し、再生テスト（`vrc-verify` §3）を実施後 Gesture Manager で確認してもらう。
+- レシピ変更後の再 `apply` で `Generated/` を再生成。`remove` は `DSH Expression <名前>` と `Generated/` を削除（レシピ残存）。一覧は `python -B $ex recipes`。

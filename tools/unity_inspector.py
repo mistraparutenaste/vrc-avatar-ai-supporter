@@ -44,7 +44,8 @@ def main():
     read.add_argument("--component", default="", help="Only components whose type name contains this")
     read.add_argument("--field", default="", help="Only properties whose label or path contains this")
     read.add_argument("--hidden", action="store_true", help="Also properties the Inspector hides")
-    read.add_argument("--max-properties", type=int, default=400)
+    read.add_argument("--tooltips", action="store_true", help="Also include Inspector property tooltips")
+    read.add_argument("--max-properties", type=int, default=150)
     read.add_argument("--max-depth", type=int, default=6)
     read.add_argument("--array-items", type=int, default=20)
     find = commands.add_parser("find", help="Objects under the avatar with a component type (read-only)")
@@ -65,8 +66,8 @@ def main():
                     raise WorkflowError(f"{label} must be from {low} to {high}.")
             request = {"path": object_path(args.path), "component": text_filter(args.component, "--component"),
                        "field": text_filter(args.field, "--field"), "hidden": args.hidden,
-                       "maxProperties": args.max_properties, "maxDepth": args.max_depth,
-                       "arrayItems": args.array_items}
+                       "tooltips": args.tooltips, "maxProperties": args.max_properties,
+                       "maxDepth": args.max_depth, "arrayItems": args.array_items}
             output = toggle.read_only_task(root, args, request, "Read", "Inspector", "inspector", HELPER)
         else:
             kind = text_filter(args.type, "--type")

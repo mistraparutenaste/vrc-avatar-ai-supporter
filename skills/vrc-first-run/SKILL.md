@@ -1,13 +1,13 @@
 ---
 name: vrc-first-run
-description: 初回のプロジェクト診断と、配置済み衣装にVRCFuryトグルを追加する手順。プロジェクトを調べたい、対象を選びたい、服をメニューで切り替えたいときに使う。
+description: 初回のプロジェクト診断と、配置済み衣装への VRCFury トグル（排他含む）の追加・削除。
 ---
 
 # 初回診断と衣装トグル
 
 ## プロジェクトを調べる
 
-このスキルの `skills/vrc-first-run/` の親の親がプラグインルート（`<pkg>`）。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい。Codex にはこの変数がないので、このファイルの場所から求める。DSH でパスを取得できない場合は、`$env:DSH_PROFILE_DIR`、または `%USERPROFILE%\.dsh\profiles\<profile>` の `node_modules/dsh-vrc-unity-supporter` を確認する。`<pkg>`、`<project>` は実際のパスに置き換え、引用符で囲む。Python 3.10 以上を使う。`python` が使えなければ `py -3` も確認する。
+Python 3.10+ を使用（`python` 不可時は `py -3`）。DSH で `<pkg>` が不明なときは `$env:DSH_PROFILE_DIR` または `%USERPROFILE%\.dsh\profiles\<profile>\node_modules\dsh-vrc-unity-supporter` を確認。
 
 ```powershell
 python -B "<pkg>\tools\unity_inspect.py" report --json

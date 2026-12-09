@@ -1,6 +1,6 @@
 {
     "name":  "dsh-vrc-unity-supporter",
-    "version": "0.26.0",
+    "version": "0.27.0",
     "description":  "DeepSeek Harness agent preset for VRChat avatar modification: read Unity projects without opening the editor, design the change, apply it through generated Editor scripts in batch mode, and verify the result.",
     "type":  "module",
     "license":  "MIT",

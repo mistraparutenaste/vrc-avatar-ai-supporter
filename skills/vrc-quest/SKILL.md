@@ -1,35 +1,16 @@
 ---
 name: vrc-quest
-description: VRCQuestTools で Quest（Android）版を同じシーンから作る。モバイル用シェーダーに変え、選んだ揺れ物を Android 版だけで外す。PC 版は変わらない。Quest 対応、Android 版、モバイルのランクを頼まれたら読む。
+description: VRCQuestTools で同一シーンから Quest（Android）版を作成（シェーダ変換・揺れ物削減）。
 ---
 
 # Quest（Android）版
 
-```
-読む（マテリアルとシェーダー、PhysBone・コンタクト、Android の準備）
- → 試す（Android としてビルドしたコピーのランク。保存しない）
- → レシピを書く → もう一度試す
- → 適用（preview → 確認 → apply、SDK 検証）
- → ユーザーが Android に切り替えてアップロード
-```
-
-アバターを複製しない。アバターのルートに **VQT Avatar Converter Settings**、外す揺れ物のオブジェクトに
-**VQT Platform Component Remover** を付ける。VRCQuestTools（NDMF）は Android のビルドのときだけ、
-マテリアルを VRChat/Mobile のシェーダーに変え、テクスチャを小さくし、指定した PhysBone・コライダー・コンタクトを外す。
-PC のビルドは変わらない。レシピは `Assets/DSH/Quest/<名前>/recipe.json` に置く。
-
-**VRCQuestTools**（`com.github.kurotu.vrc-quest-tools`、2.x 以降）が要る。入っていないときは、VCC/ALCOM で
-リポジトリ `https://kurotu.github.io/vpm-repos/vpm.json` を足して入れてもらう（DSH は入れない）。
-アップロードには Unity Hub で **Android Build Support** のモジュールが要る（`read` の `androidModule`）。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+アバターは複製せず、ルートに **VQT Avatar Converter Settings**、外す揺れ物に **VQT Platform Component Remover** を付与（Android ビルド時のみ変換・PC 版不変）。レシピは `Assets/DSH/Quest/<名前>/recipe.json`。
+**VRCQuestTools 2.x+**（`com.github.kurotu.vrc-quest-tools`、`https://kurotu.github.io/vpm-repos/vpm.json`）を VCC/ALCOM で導入済み、かつアップロードには Unity Hub の **Android Build Support** が必要（`read` の `androidModule`）。
 
 ```powershell
 $qt = '<pkg>\tools\unity_quest.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む・試す（ファイルは変えない）
 
@@ -86,11 +67,8 @@ python -B $qt remove @a                                  # 外す内容だけを
 python -B $qt remove @a --approved-preview '<値>'
 ```
 
-- preview の `summary` と `plannedPaths` を伝え、明示的な確認を得てから apply する。Git の扱いは衣装トグルと同じ。
-- `unity.sdkVerification.android` に Android としてビルドした結果、`pcMobileMaterials` に PC のビルドでモバイル用シェーダーが
-  増えていないこと、`rank."sdkVerification.android.counts"` に Android 版のランクが出る。
-- DSH が付けていない VQT の部品がすでにあると止まる。そのときは Unity の中で設定してもらうか、外してから使う。
-- remove は DSH が付けた VQT の部品だけを外す。レシピのファイルは残る。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`unity.sdkVerification.android`・`pcMobileMaterials`（PC 側にモバイルシェーダが増えていないか）・`rank."sdkVerification.android.counts"` を確認。
+- ユーザー既存の VQT 部品がある場合は止まる（Unity 側で調整するか外してもらう）。`remove` は DSH 追加分のみ外す（レシピ残存）。
 
 ## 4. アップロード（ユーザーが行う）
 

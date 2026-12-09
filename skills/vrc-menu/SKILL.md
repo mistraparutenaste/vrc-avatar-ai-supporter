@@ -1,30 +1,15 @@
 ---
 name: vrc-menu
-description: Expressions メニューをビルド後の形で一覧にし、項目の移動・名前の変更・アイコン・並べ替えをする。VRCFury や Modular Avatar が足した項目も動かせる。メニューの整理・並べ替え・アイコンを頼まれたら読む。
+description: ビルド後の Expressions メニューを一覧し、項目の移動・改名・アイコン設定・並べ替えを行う。
 ---
 
 # メニューの整理
 
-```
-読む（ビルド後のメニュー。VRCFury・MA が足す項目と「Next」ページを含む）
- → レシピを書いて確認
- → 適用（preview → 確認 → apply、SDK 検証）
- → 再生テストとメニューの確認
-```
-
-作者のメニューのアセットは変えない。アバターの下に `DSH Menu <名前>` を 1 つ作り、VRCFury の
-「Move or Rename Menu Item」「Set Menu Item Icon」「Reorder Menu Item」だけを付ける。VRCFury はビルドの最後に
-できあがったメニューへこれをかけるので、作者のメニュー、VRCFury のトグル、MA のメニュー、DSH のトグルの
-どれでも動かせる。レシピは `Assets/DSH/Menus/<名前>/recipe.json` に置く。VRCFury が必要。
-
-`<pkg>` はパッケージのルート（このスキルの 2 階層上。Claude Code では `${CLAUDE_PLUGIN_ROOT}` でもよい）。
+作者メニューアセットは非破壊。`DSH Menu <名前>` に VRCFury の Move/Rename・Set Icon・Reorder を付与しビルド最後に適用するため、作者・VRCFury・MA・DSH の全項目を動かせる。レシピは `Assets/DSH/Menus/<名前>/recipe.json`、VRCFury 必須。
 
 ```powershell
 $mn = '<pkg>\tools\unity_menu.py'
 ```
-
-Unity を使う手順は、シーンを保存して Unity を閉じてから行う。初回は `setup-required` が返るので、
-`plannedPaths` を伝えて確認を取ってから `--prepare` を付ける。
 
 ## 1. 読む（ファイルは変えない）
 
@@ -76,10 +61,5 @@ python -B $mn remove @a --approved-preview '<値>'
 python -B $mn recipes --project '<project>'              # レシピと適用先のシーン
 ```
 
-- preview の `summary` と `plannedPaths` を伝え、確認を得てから apply する。Git の扱いは衣装トグルと同じ。
-- `unity.sdkVerification.checks` に、ビルド後のメニューで、動かした項目が `to` にあるか（`found`）、元の場所から消えたか、
-  アイコンが付いたか、位置（`index` と `expected`）が出る。`failed` のときは `read` でビルド後の形を見直す。
-- レシピを書き換えて apply すると、`DSH Menu <名前>` の中身を入れ替える。同じレシピをもう一度 apply しても何も変わらない。
-- remove は `DSH Menu <名前>` だけを消す。メニューは元の形に戻り、レシピのファイルは残る。
-- 適用したら `vrc-verify` §3 の再生テストで、動かしたトグルがビルド後も動くかを確かめる。
-- パラメータは増えない（パラメータ容量は変わらない）。
+- `preview` の `summary` と `plannedPaths` を確認して `apply`。`unity.sdkVerification.checks` で移動・アイコン・位置を検証し、`vrc-verify` §3 の再生テストでトグル動作を確認する（パラメータ容量は増えない）。
+- 再 `apply` で中身入替、`remove` は `DSH Menu <名前>` を削除（レシピ残存）。

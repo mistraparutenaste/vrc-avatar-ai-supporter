@@ -1,7 +1,7 @@
 {
   "name": "dsh-vrc-unity-supporter",
   "displayName": "VRChat Avatar (Unity)",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "description": "VRChat avatar modification in an existing Unity 2022.3.22f1 project: read the project without opening the editor, design the change, apply it through generated Editor scripts in batch mode, and verify the result.",
   "author": {
     "name": "mistraparutenaste",
