@@ -478,7 +478,10 @@ def vpm_inventory(root: Path) -> tuple[dict[str, str], list[str], str | None]:
             if not name or name.startswith("com.unity."):
                 continue
             embedded += 1
-            packages.setdefault(name, str(meta.get("version", "")))
+            # The installed copy wins: the manifests hold the requested version, which an upgrade leaves behind.
+            installed = str(meta.get("version", ""))
+            if installed or name not in packages:
+                packages[name] = installed
     if embedded:
         sources.append(f"embedded({embedded})")
 

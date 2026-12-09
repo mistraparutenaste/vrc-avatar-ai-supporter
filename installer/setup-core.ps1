@@ -269,19 +269,20 @@ function Get-SetupEnvironmentStatus {
         })
     }
 
-    # 4. Unity 2022.3.22f1
+    # 4. Unity for VRChat (2022.3.22f1)
+    $vrcUnity = if (Get-Command Get-DshVrchatUnityVersion -ErrorAction SilentlyContinue) { Get-DshVrchatUnityVersion } else { '2022.3.22f1' }
     $unityExe = $null
     if (Get-Command Find-DshUnityEditor -ErrorAction SilentlyContinue) {
-        try { $unityExe = Find-DshUnityEditor '2022.3.22f1' } catch { $unityExe = $null }
+        try { $unityExe = Find-DshUnityEditor $vrcUnity } catch { $unityExe = $null }
     }
     if ($unityExe) {
         $tools.Add([pscustomobject]@{
-            Id = 'unity_editor'; Category = 'required'; Status = 'PASS'; Version = '2022.3.22f1'; Detail = $unityExe
+            Id = 'unity_editor'; Category = 'required'; Status = 'PASS'; Version = $vrcUnity; Detail = $unityExe
             WingetId = ''; CanWinget = $false; DocsUrl = 'https://creators.vrchat.com/sdk/upgrade/current-unity-version/'
         })
     } else {
         $tools.Add([pscustomobject]@{
-            Id = 'unity_editor'; Category = 'required'; Status = 'FAIL'; Version = ''; Detail = '2022.3.22f1 not found'
+            Id = 'unity_editor'; Category = 'required'; Status = 'FAIL'; Version = ''; Detail = "$vrcUnity not found"
             WingetId = ''; CanWinget = $false; DocsUrl = 'https://creators.vrchat.com/sdk/upgrade/current-unity-version/'
         })
     }
@@ -1199,10 +1200,14 @@ function Get-SetupProjectStatus {
 
     # 1. Unity version & matching editor
     $ver = Get-DshUnityVersion $proj
-    if ($ver -eq '2022.3.22f1') {
+    $vrcUnity = Get-DshVrchatUnityVersion
+    $support = if ($ver) { Get-DshUnityVersionSupport $ver }
+    if ($support -eq 'supported') {
         $checks.Add([pscustomobject]@{ Key = 'unity_version'; Status = 'PASS'; Detail = $ver })
+    } elseif ($support -eq 'unity6') {
+        $checks.Add([pscustomobject]@{ Key = 'unity_version'; Status = 'WARN'; Detail = "$ver (Unity 6: VRChat uploads need $vrcUnity)" })
     } elseif ($ver) {
-        $checks.Add([pscustomobject]@{ Key = 'unity_version'; Status = 'WARN'; Detail = "$ver (expected 2022.3.22f1)" })
+        $checks.Add([pscustomobject]@{ Key = 'unity_version'; Status = 'WARN'; Detail = "$ver (expected $vrcUnity)" })
     } else {
         $checks.Add([pscustomobject]@{ Key = 'unity_version'; Status = 'FAIL'; Detail = 'ProjectVersion.txt unreadable' })
     }

@@ -1,4 +1,14 @@
-﻿function Get-DshUnityVersion([string]$Project) {
+﻿# The Unity version VRChat accepts uploads from. Unity 6 (6000.x) projects can still be read and
+# edited, but VRChat may refuse their uploads until it announces Unity 6 SDK support.
+function Get-DshVrchatUnityVersion { '2022.3.22f1' }
+
+function Get-DshUnityVersionSupport([string]$Version) {
+    if ($Version -eq (Get-DshVrchatUnityVersion)) { return 'supported' }
+    if ($Version -match '^6000\.') { return 'unity6' }
+    'other'
+}
+
+function Get-DshUnityVersion([string]$Project) {
     $versionFile = Join-Path $Project 'ProjectSettings\ProjectVersion.txt'
     if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { return }
     $match = Select-String -LiteralPath $versionFile -Pattern '^m_EditorVersion:\s*(\S+)' | Select-Object -First 1

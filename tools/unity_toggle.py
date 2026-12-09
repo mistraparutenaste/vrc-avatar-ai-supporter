@@ -102,10 +102,11 @@ MANAGED_FOLDERS = (VARIANTS, SHAPES, ACCESSORIES, MODELS, PHYSBONES, PROPORTIONS
 # Files that Unity editor extensions rewrite (or create) whenever Unity opens the project, so they are never a
 # user change. lilToon records the graphics API, which differs between batch runs with and without -nographics.
 # Poiyomi's editor (Thry) keeps its preset caches and settings in Thry/ at the project root and updates them
-# when it sees materials. VRCQuestTools writes its project settings when Unity starts.
+# when it sees materials. VRCQuestTools writes its project settings when Unity starts. Unity 6 adds its renamed
+# types (PhysicsMaterial) to the scene template settings the first time a scene is opened after an upgrade.
 UNITY_REWRITES = {"Packages/jp.lilxyzw.liltoon/Editor/CurrentRP.txt", "Thry/presets_known_materials.txt",
                   "Thry/preset_cache.txt", "Thry/Config.json", "Thry/global_links.json",
-                  "ProjectSettings/VRCQuestToolsSettings.json"}
+                  "ProjectSettings/VRCQuestToolsSettings.json", "ProjectSettings/SceneTemplateSettings.json"}
 
 
 class WorkflowError(Exception):

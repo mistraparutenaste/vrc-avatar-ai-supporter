@@ -90,6 +90,16 @@ class UnityWorkflowTests(unittest.TestCase):
             self.assertEqual(Path(result["project"]), self.project)
         self.assertFalse((self.project / ".dsh").exists())
 
+    def test_inventory_reports_the_installed_version_after_an_upgrade(self):
+        # vrc-get upgrade leaves the requested version in vpm-manifest.json and installs a newer copy.
+        self.write("Packages/vpm-manifest.json", json.dumps({"dependencies": {"com.vrcfury.vrcfury": {"version": "1.1499.0"}}}))
+        self.write("Packages/com.vrcfury.vrcfury/package.json", json.dumps({"name": "com.vrcfury.vrcfury", "version": "1.1536.0"}))
+        sys.path.insert(0, str(TOOLS))
+        self.addCleanup(sys.path.remove, str(TOOLS))
+        import unity_inspect
+        packages, _, _ = unity_inspect.vpm_inventory(self.project)
+        self.assertEqual(packages["com.vrcfury.vrcfury"], "1.1536.0")
+
     def test_report_finds_scenes_that_inherit_a_descriptor_from_a_prefab(self):
         self.avatar_scene()
         report = self.json_output(self.cli("unity_inspect.py", "report", ".", "--json"))

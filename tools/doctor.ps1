@@ -126,8 +126,10 @@ if ($Project) {
         $ver = Get-DshUnityVersion $proj
         if ($ver) {
             Add-Check 'project unity' 'PASS' $ver
-            if ($ver -ne '2022.3.22f1') {
-                Add-Check 'project unity' 'WARN' "VRChat の現在の対応版は 2022.3.22f1 です（検出: $ver）"
+            $vrcVer = Get-DshVrchatUnityVersion
+            switch (Get-DshUnityVersionSupport $ver) {
+                'unity6' { Add-Check 'project unity' 'WARN' "Unity 6 のプロジェクトです。改変はできますが、VRChat がアップロードを受け付けるのは現在 $vrcVer です" }
+                'other'  { Add-Check 'project unity' 'WARN' "VRChat の現在の対応版は $vrcVer です（検出: $ver）" }
             }
             $exe = Find-DshUnityEditor $ver
             if ($exe) {

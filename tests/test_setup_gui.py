@@ -218,6 +218,8 @@ class SetupGuiTests(unittest.TestCase):
             self.assertTrue(data["bad"]["ValidProject"])
             bad_by_key = {c["Key"]: c["Status"] for c in data["bad"]["Checks"]}
             self.assertEqual(bad_by_key["unity_version"], "WARN")
+            bad_details = {c["Key"]: c["Detail"] for c in data["bad"]["Checks"]}
+            self.assertIn("Unity 6", bad_details["unity_version"])
             self.assertEqual(bad_by_key["vrchat_sdk"], "FAIL")
             self.assertEqual(bad_by_key["package_overwritten"], "FAIL")
             self.assertEqual(bad_by_key["liltoon_assets"], "WARN")
