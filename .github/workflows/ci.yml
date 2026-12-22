@@ -47,7 +47,7 @@ jobs:
 
       - name: Install optional modeling dependencies on one runner
         if: matrix.python == '3.13'
-        run: python -m pip install --only-binary=:all: -r tools/requirements-dsh3d.txt
+        run: "python -m pip install --only-binary=:all: -r tools/requirements-dsh3d.txt"
 
       - name: Run the regression tests
         run: python -B -m unittest discover -s tests -v
