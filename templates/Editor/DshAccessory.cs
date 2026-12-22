@@ -38,6 +38,7 @@ namespace DSH.Editor
             public string menu = "";
             public string[] hide = Array.Empty<string>();
             public string materialsFrom = "";
+            public string materialStyle = "";
             public bool defaultOn = true;
             public bool verifySdk = false;
             public string folder = "";
@@ -151,7 +152,7 @@ namespace DSH.Editor
                 var avatar = DshAvatarScene.ResolveAvatar(scene, request.avatar, request.avatarId, result);
                 result["scene"] = scene.path;
                 result["accessory"] = request.name;
-                var changes = ApplyRecipe(avatar, request, true, out var mode);
+                var changes = ApplyRecipe(avatar, request, true, out var mode, result);
                 result["mode"] = mode;
                 if (mode == "bone") result["origin"] = Origin(avatar, request);
                 if (request.fitHead && LastHeadFit != null) result["headFit"] = LastHeadFit;
@@ -169,7 +170,7 @@ namespace DSH.Editor
                     avatar = DshAvatarScene.ResolveAvatar(scene, request.avatar, request.avatarId, result);
                 }
                 // Applying the recipe again to the saved scene must change nothing.
-                var remaining = ApplyRecipe(avatar, request, true, out _);
+                var remaining = ApplyRecipe(avatar, request, true, out _, result);
                 if (remaining.Count > 0)
                     throw new InvalidOperationException("The saved scene does not hold the accessory: " + string.Join("; ", remaining.Take(5)));
                 result["holder"] = HolderPrefix + request.name;
@@ -267,7 +268,7 @@ namespace DSH.Editor
                         // An earlier apply of the same accessory is replaced by the recipe being tried.
                         var old = DshVrc.FindHolder(copy, HolderPrefix + recipe.name);
                         if (old != null) UnityEngine.Object.DestroyImmediate(old);
-                        if (withAccessory) ApplyRecipe(copy, recipe, false, out mode);
+                        if (withAccessory) ApplyRecipe(copy, recipe, false, out mode, result);
                     };
                     GameObject made;
                     if (request.build) made = DshVrc.PreprocessCopy(source, prepare);
@@ -321,7 +322,7 @@ namespace DSH.Editor
             PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(candidate) == assetPath;
 
         /// <summary>Make the avatar (or a copy of it) hold the accessory as the recipe says; returns what had to change.</summary>
-        private static List<string> ApplyRecipe(GameObject avatar, Request request, bool inScene, out string mode)
+        private static List<string> ApplyRecipe(GameObject avatar, Request request, bool inScene, out string mode, Dictionary<string, object> result)
         {
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(request.asset)
                 ?? throw new InvalidOperationException($"No prefab or model at '{request.asset}'.");
@@ -394,6 +395,12 @@ namespace DSH.Editor
                     SetActive(hidden, false);
                     changes.Add($"turned off {AnimationUtility.CalculateTransformPath(hidden.transform, avatar.transform)}");
                 }
+            }
+            if (!string.IsNullOrEmpty(request.materialStyle))
+            {
+                var ignored = HiddenObjects(avatar, holder, request);
+                if (DshAccessoryStyle.Apply(avatar, item, asset, request.name, request.materialStyle, ignored, inScene, result))
+                    changes.Add("updated generated accessory materials");
             }
             return changes;
         }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Make or fit 3D models with Blender in background mode and write them as FBX into Assets/DSH/Models/<name>/.
+"""Build models in Assets/DSH/Models with Blender (FBX) or --backend dsh3d (static .dshmesh).
 
     inspect  list the meshes, armatures and humanoid bones of an FBX or .blend (read-only)
-    list     model recipes and whether their FBX is current
+    list     model recipes and status of FBX and DSH3D outputs
     build    run a model recipe: "make" (accessories from shapes, tubes, lathes and outlines) or "fit" (move an outfit onto the avatar's skeleton)
 
 Source files are never changed. Attach the result with unity_accessory.py (bone mode for made shapes,
@@ -382,6 +382,70 @@ def inspect_file(args):
         return result
 
 
+def mesh_receipt(root, name):
+    return inside(root, f".dsh/models/{name}.dshmesh.json")
+
+
+def mesh_inputs(path):
+    hasher = hashlib.sha256(path.read_bytes())
+    for source in ("blender_model.py", "dsh3d.py", "dsh3d_recipe.py"):
+        hasher.update(Path(__file__).with_name(source).read_bytes())
+    return hasher.hexdigest()
+
+
+def mesh_state(root, name, path):
+    output = inside(root, (MODELS / f"{name}.dshmesh").as_posix())
+    if not output.is_file():
+        return "missing"
+    receipt = read_result(mesh_receipt(root, name))
+    if not receipt:
+        return "standalone"
+    if receipt.get("output") != digest(output):
+        return "edited"
+    return "current" if receipt.get("inputs") == mesh_inputs(path) else "stale"
+
+
+def build_mesh(root, args):
+    """Only static make recipes. Keep FBX receipts and direct Python exports independent."""
+    try:
+        from dsh3d import export
+        from dsh3d_recipe import build_parts
+    except ImportError as error:
+        raise WorkflowError(f"Install tools/requirements-dsh3d.txt for --backend dsh3d. {error}") from None
+    name = args.model
+    with toggle.workflow_lock(inside(root, ".dsh/dsh3d-recipe.lock")):
+        path = inside(root, model_dir(root, name) / "recipe.json")
+        if not path.is_file():
+            raise WorkflowError(f"Write the recipe first: {path.relative_to(root).as_posix()}")
+        before = mesh_inputs(path)
+        request, _ = load_recipe(root, name)
+        receipt_file = mesh_receipt(root, name)
+        receipt = read_result(receipt_file)
+        current = mesh_state(root, name, path)
+        if current in ("edited", "standalone"):
+            raise WorkflowError(f"{name}.dshmesh is {current}. Use another model name to preserve it.")
+        parts = build_parts(request)
+        if before != mesh_inputs(path):
+            raise WorkflowError("Recipe changed during generation. Build again.")
+        preview = None
+        if not args.no_preview:
+            preview = inside(root, f".dsh/runs/{uuid.uuid4().hex}/preview.html")
+            preview.parent.mkdir(parents=True, exist_ok=True)
+        result = export(parts, name, project=root, preview=preview,
+                        replace=receipt.get("output") if current != "missing" else None)
+        receipt_file.parent.mkdir(parents=True, exist_ok=True)
+        pending = receipt_file.with_suffix(".pending")
+        pending.write_text(json.dumps(dict(inputs=before, output=result["sha256"])), encoding="utf-8")
+        os.replace(pending, receipt_file)
+    warnings = []
+    if result["triangles"] > 10000:
+        warnings.append("Over 10000 triangles. Reduce segments or simplify the model.")
+    if result["materials"] > 4:
+        warnings.append("Over four materials. Reuse colors where possible.")
+    return dict(result, ok=True, backend="dsh3d", kind="make", output=result["asset"], warnings=warnings,
+                next="Use unity_accessory.py with this asset, mode 'bone' and origin 'bone'.")
+
+
 def list_models(root):
     folder = inside(root, MODELS.as_posix())
     models = []
@@ -390,15 +454,24 @@ def list_models(root):
         try:
             request, recipe_path = load_recipe(root, path.name)
             entry.update(kind=request["kind"], fbx=state(root, path.name, request, recipe_path))
+            mesh = mesh_state(root, path.name, recipe_path)
+            if mesh != "missing" or mesh_receipt(root, path.name).is_file():
+                entry["dshmesh"] = mesh
             if request["kind"] == "fit":
                 entry["outfit"] = Path(request["outfit"]).relative_to(root).as_posix()
         except WorkflowError as error:
             entry["recipeError"] = str(error)
         models.append(entry)
+    names = {m["model"].casefold() for m in models}
+    for asset in sorted(folder.glob("*.dshmesh")):
+        if asset.is_file() and asset.stem.casefold() not in names:
+            models.append({"model": asset.stem, "dshmesh": "standalone", "asset": asset.relative_to(root).as_posix()})
     return {"ok": True, "modelCount": len(models), "models": models[:100]}
 
 
 def build(root, args):
+    if args.backend == "dsh3d":
+        return build_mesh(root, args)
     request, path = load_recipe(root, args.model)
     output = output_path(root, args.model)
     current = state(root, args.model, request, path)
@@ -447,7 +520,9 @@ def main():
     builder = commands.add_parser("build")
     builder.add_argument("--project", default=os.getcwd())
     builder.add_argument("--model", required=True)
-    builder.add_argument("--no-preview", action="store_true", help="Skip the Blender preview renders")
+    builder.add_argument("--backend", choices=("blender", "dsh3d"), default="blender",
+                         help="Use dsh3d for static make recipes, or Blender for FBX (default).")
+    builder.add_argument("--no-preview", action="store_true", help="Skip generating a preview")
     args = parser.parse_args()
     try:
         if args.command == "inspect":

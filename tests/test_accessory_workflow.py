@@ -84,6 +84,58 @@ class AccessoryWorkflowTests(unittest.TestCase):
         self.recipe(asset=path, mode="armature")
         self.assertIn("rigid", self.cli("unity_accessory.py", "preview", *ARGS).stdout)
 
+    def test_generated_material_style_and_reference_fingerprint(self):
+        self.write("Assets/Avatar.unity", "scene\n")
+        path = "Assets/DSH/Models/Hat.dshmesh"
+        self.write(path, "generated mesh")
+        cloth = self.write("Assets/Cloth.mat", "shadow A")
+        def preview(**kwargs):
+            self.recipe(asset=path, **kwargs)
+            return self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
+        automatic = preview()
+        self.assertEqual(automatic["request"]["materialStyle"], "auto")
+        self.assertTrue(any("DSHStyle_" in p for p in automatic["plannedPaths"]))
+        self.assertFalse(any("DSHStyle_" in p for p in preview(materialStyle="original")["plannedPaths"]))
+        custom = preview(materialStyle="Assets/Cloth.mat")
+        cloth.write_bytes(b"shadow B")
+        self.assertNotEqual(custom["preview"], preview(materialStyle="Assets/Cloth.mat")["preview"])
+        self.write("Assets/Hat.prefab", "original")
+        self.assertNotIn("materialStyle", preview(materialsFrom="Assets/Hat.prefab")["request"])
+        for opts in ({"materialStyle": "Assets/../Cloth.mat"}, {"materialStyle": "Assets/Missing.mat"},
+                     {"materialStyle": "auto", "materialsFrom": "Assets/Hat.prefab"}, {"materialStyle": False}):
+            self.recipe(asset=path, **opts)
+            self.assertIn("materialStyle", self.cli("unity_accessory.py", "preview", *ARGS).stdout)
+        self.recipe(asset="Assets/Hat.prefab", materialStyle="auto")
+        self.assertIn("materialStyle", self.cli("unity_accessory.py", "preview", *ARGS).stdout)
+
+    def test_generated_fbx_style_is_opt_in_and_only_for_make(self):
+        self.write("Assets/Avatar.unity", "scene\n")
+        path = "Assets/DSH/Models/Hat/Hat.fbx"
+        self.write(path, "model")
+        recipe = self.write("Assets/DSH/Models/Hat/recipe.json", '{"name":"Hat","kind":"make"}')
+        self.recipe(asset=path)
+        original = self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
+        self.assertNotIn("materialStyle", original["request"])
+        self.recipe(asset=path, materialStyle="auto")
+        plan = self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
+        self.assertEqual(plan["request"]["materialStyle"], "auto")
+        recipe.write_bytes(b'{"name":"Hat","kind":"fit"}')
+        self.assertIn("materialStyle", self.cli("unity_accessory.py", "preview", *ARGS).stdout)
+
+    def test_protect_shared_generated_materials_on_remove(self):
+        self.write("Assets/Avatar.unity", "scene\n")
+        self.write("Assets/DSH/Models/Hat.dshmesh", "mesh")
+        self.recipe(asset="Assets/DSH/Models/Hat.dshmesh")
+        path = "Assets/DSH/Accessories/Hat/DSHStyle_123.mat"
+        self.write(path, "generated")
+        self.write(path + ".meta", "guid: " + "a"*32)
+        self.write("Assets/Other.unity", "guid: " + "a"*32)
+        plan = json.loads(self.cli("unity_accessory.py", "remove", *ARGS).stdout)
+        self.assertFalse(plan["ok"])
+        self.assertEqual(plan["otherReferences"][0]["path"], "Assets/Other.unity")
+        keep = self.json_output(self.cli("unity_accessory.py", "remove", *ARGS, "--keep-files"))
+        self.assertFalse(keep["deletesFiles"])
+
     def test_auto_scale_asks_unity_to_size_the_item_to_the_head(self):
         self.write("Assets/Avatar.unity", "scene\n")
         self.write("Assets/Items/Hat.prefab", "prefab\n")

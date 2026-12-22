@@ -1,11 +1,11 @@
 ---
 name: vrc-model
-description: Python でアバター用の角やリングなどの小物を作る。Blender 不要。HTML で形を確認し、Unity 用の .dshmesh に書き出す。
+description: Python コードや make レシピから小物を生成。Blender 不要。HTML プレビューと Unity 用 .dshmesh 出力。
 ---
 
 # Python で小物を作る
 
-静的な小物向け。FBX の調査、衣装・髪の骨格やウェイトの調整、既存 Blender レシピは `vrc-blender-model` を使う。
+静的な小物向け。FBX の調査、衣装・髪の骨格やウェイトの調整、揺れ物は `vrc-blender-model` を使う。
 生成だけなら Unity も Blender も起動しない。モデルの Python は実行コードなので、出所不明のスクリプトは実行しない。
 
 ## 準備とプレビュー
@@ -40,7 +40,23 @@ print(export(parts, "ShortHorns", preview="ShortHorns.html"))
 - `mirror_pair(mesh, axis="x")` は左右を複製。`boolean(a, b, operation="difference")` は閉じた立体で使う。和は `union`、共通部分は `intersection`。
 - `export` は Trimesh と色の組のリストを受け取る。1 モデル 16 色分まで、合計 65,535 頂点、131,072 三角形まで。これはファイル形式の制限。VRChat の負荷はアバター全体で確認する。UV、テクスチャ、ボーン、ウェイトは含まない。
 
+## 既存の make レシピを使う
+
+[ハート付きリボンの例](assets/HeartBow.json) を使う場合は、プロジェクトの `Assets/DSH/Models/HeartBow/recipe.json` に新規保存する。既存ファイルは保護する。内容を確認後、次を実行する。
+
+```powershell
+& $py -B "$tools\blender_model.py" build --backend dsh3d --model HeartBow --project '<project>'
+& $py -B "$tools\blender_model.py" list --project '<project>'
+```
+
+- `--backend dsh3d` で Blender を起動せずに `Assets/DSH/Models/HeartBow.dshmesh` と HTML を生成。反復中は `--no-preview` で HTML を省略できる。装着時の `asset` には出力のパスを使う。
+- `kind: make` の cube / sphere / cylinder / cone / torus / tube / lathe / extrude に対応。色をまとめ、1 メッシュで出力。形状指定は `vrc-blender-model` の make レシピを参照。FBX と頂点配置や陰影は異なる。
+- アバター指定、表面合わせ、揺れ、分割細分化、角丸、個別メッシュ、UV が必要なら `--backend blender` を使用。閉じた tube は `taper: 1`、torus は `thickness < 0.5` にする。
+- `list` は FBX と dshmesh の状態を別々に返す。`current` は最新、`stale` は要再生成、`missing` は出力なし。`edited` と `standalone`（レシピの生成記録なし）は上書きしない。別名で作る。
+
 ## Unity に渡す
+
+HTML は形状と配色の確認用。装着先の見た目は Unity で合わせる。`.dshmesh` は `vrc-accessory` の `materialStyle` が既定で `auto`。撮影で陰影と輪郭を確認し、用途に合わない場合は同じ質感の服や髪の `.mat` を参照先に指定する。
 
 ```powershell
 & $py -B "$tools\dsh3d_horns.py" --height 0.14 --segments 20 --project '<project>'
@@ -48,7 +64,7 @@ python -B "$tools\unity_toggle.py" helpers --project '<project>'
 ```
 
 独自モデルでは `export(parts, "ShortHorns", project="プロジェクトのパス")` とする。
-出力の `asset` と `sha256` を控える。形を変えて再出力するときは前回の `sha256` を `--replace`（Python は `replace=`）に渡す。
+出力の `asset` と `sha256` を控える。Python から直接書き出したモデルの形を変えて再出力するときは前回の `sha256` を `--replace`（Python は `replace=`）に渡す。
 既存ファイルが変更されていたら別名を使う。シーンは自動変更されない。
 
 初回はヘルパーの変更対象を提示し、了承後に上の helpers コマンドに `--prepare` を付ける。

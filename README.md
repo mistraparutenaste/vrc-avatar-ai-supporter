@@ -265,6 +265,12 @@ FBX を変えずに、アバターの形を調整します。
 
 エージェントが候補とボーンを調べて付け方を示し、VRChat と同じようにビルドした改変前後の画像で位置を確かめてから、確認を取って適用します。「付けた小物を一覧にして」「WolfHair を外して」とも頼めます。
 
+### 生成した小物の見た目をアバターに合わせる
+
+「このリボンをジャケットと同じ影と輪郭にして」と頼めます。DSH3D の小物を装着するときは、表示中のパーツから対応する不透明な lilToon または Poiyomi のマテリアルを探し、小物の配色を残して影、輪郭線、リムライトなどを合わせます。肌や髪のテクスチャはコピーしません。
+
+装着レシピの `materialStyle` は自動選択の `"auto"`、参照先の `"Assets/…/Jacket.mat"`、元の見た目に戻す `"original"` から選べます。自動で合うものが見つからない場合は元の見た目を使い、撮影結果に警告を出します。[選び方と撮影の確認項目](skills/vrc-accessory/references/material-style.md) を参照してください。
+
 ### Python で小物を作る
 
 DSH3D は Python で形を定義する小物用のライブラリです。曲線に沿って太さを変えたり、穴を開けたり、左右対称に複製できます。Blender は不要です。
@@ -281,7 +287,14 @@ $py = "$env:LOCALAPPDATA\DSH3D\venv\Scripts\python.exe"
 Unity で使うには `--preview` の代わりに `--project 'プロジェクトのパス'` を指定します。
 `Assets/DSH/Models/DemonHorns.dshmesh` を生成し、DSH の Editor ヘルパーがメッシュと単色マテリアルを読み込みます。
 ヘルパーの準備と更新方法は [コード例と手順](skills/vrc-model/SKILL.md) を参照してください。
-ボーンやウェイトのある衣装の調整には、引き続き Blender を使います。
+既存の静的な小物レシピも再利用できます。[リボンの例](skills/vrc-model/assets/HeartBow.json) をプロジェクトの
+`Assets/DSH/Models/HeartBow/recipe.json` に保存した場合は、次のコマンドで生成できます。
+
+```powershell
+& $py -B tools/blender_model.py build --backend dsh3d --model HeartBow --project 'プロジェクトのパス'
+```
+
+表面に沿わせる処理や揺れ用ボーン、UV 展開、衣装の調整には引き続き Blender を使います。
 
 ### Blender で作る・非対応衣装を着せる
 

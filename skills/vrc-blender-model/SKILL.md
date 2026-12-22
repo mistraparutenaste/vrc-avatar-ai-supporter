@@ -6,6 +6,7 @@ description: Blender で小物作成（頭沿わせ・揺れボーン付）や�
 # Blender でモデルを作る・合わせる
 
 元の FBX / `.blend` は変えない。出力は `Assets/DSH/Models/<名前>/<名前>.fbx`（レシピは同フォルダの `recipe.json`）。
+静的な小物を Python で生成するときは `vrc-model` の `--backend dsh3d` を使える。以下は FBX 出力の手順。
 Blender が必要（未検出時は環境変数 `DSH_BLENDER` に `blender.exe` のパスを設定）。Unity は閉じなくてよい（開いていれば出力 FBX を自動取込）。
 
 ```powershell

@@ -5,6 +5,7 @@ by the importer or by the accessory workflow.
 """
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -31,47 +32,79 @@ def bezier(points, rings=24):
     return u**3 * p[0] + 3*u*u*t * p[1] + 3*u*t*t * p[2] + t**3 * p[3]
 
 
-def sweep(path, radius, segments=16):
-    """Closed tube along a sampled path. radius(t) may reach zero at the tip."""
+def _unit(v):
+    lengths = np.linalg.norm(v, axis=-1, keepdims=True)
+    if np.any(lengths < 1e-10):
+        raise ValueError("The path repeats a point or doubles back.")
+    return v / lengths
+
+
+def _transport(axis, first, second):
+    bisector = _unit(first + second)
+    return axis - 2 * np.dot(axis, bisector) * bisector
+
+
+def sweep(path, radius, segments=16, *, closed=False, taper=1, face=None, tilt=0, band=None):
+    """Sweep a round or flat section. The final radius may be zero on an open path."""
     points = np.asarray(path, dtype=float)
+    if band is not None:
+        segments = 12
+    if (points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all()
+            or not (3 if closed else 2) <= len(points) <= 4096 or not 3 <= segments <= 256
+            or len(points) * segments > 65000):
+        raise ValueError("Invalid sweep path or resolution.")
     n = len(points)
-    if (points.shape != (n, 3) or not np.isfinite(points).all() or not 2 <= n <= 4096
-            or not 3 <= segments <= 256 or n * segments > 65000):
-        raise ValueError("Use 2–4096 XYZ points, 3–256 segments and at most 65000 ring vertices.")
+    steps = np.diff(np.vstack((points, points[0])) if closed else points, axis=0)
+    edges = _unit(steps)
+    lengths = np.r_[0., np.linalg.norm(steps, axis=1).cumsum()]
+    distance = lengths[:n] / lengths[-1]
     radii = np.array([radius(t) if callable(radius) else radius for t in np.linspace(0, 1, n)], dtype=float)
-    if not np.isfinite(radii).all() or np.any(radii[:-1] <= 0) or radii[-1] < 0:
+    radii *= 1 + (taper - 1) * distance
+    if not np.isfinite(radii).all() or np.any(radii[:-1] <= 0) or radii[-1] < 0 or (closed and radii[-1] == 0):
         raise ValueError("Radii must be finite and positive except for a possible zero tip.")
-
-    def unit(v):
-        lengths = np.linalg.norm(v, axis=-1, keepdims=True)
-        if np.any(lengths < 1e-10):
-            raise ValueError("The path repeats a point or doubles back.")
-        return v / lengths
-
-    edges = unit(np.diff(points, axis=0))
-    tangents = np.vstack((edges[0], unit(edges[1:] + edges[:-1]), edges[-1]))
-    # Transport the first perpendicular axis with the shortest rotation between
-    # successive tangents. Re-selecting a world axis per ring would twist the seam.
+    if closed:
+        tangents = _unit(np.roll(edges, 1, axis=0) + edges)
+    else:
+        tangents = np.vstack((edges[0], _unit(edges[1:] + edges[:-1]), edges[-1]))
     x = np.empty_like(points)
-    x[0] = unit(np.cross(tangents[0], np.eye(3)[np.argmin(abs(tangents[0]))]))
+    hint = np.eye(3)[np.argmin(abs(tangents[0]))]
+    if face is not None and np.linalg.norm(np.cross(face, tangents[0])) > 1e-8:
+        hint = face
+    x[0] = _unit(np.cross(tangents[0], hint))
     for i in range(1, n):
-        a, b = tangents[i-1], tangents[i]
-        bisector = unit(a + b)
-        x[i] = x[i-1] - 2 * np.dot(x[i-1], bisector) * bisector
+        x[i] = _transport(x[i-1], tangents[i-1], tangents[i])
     y = np.cross(tangents, x)
+    twist = np.full(n, -math.radians(tilt))
+    if closed:
+        # Distribute residual twist around the loop instead of leaving a seam.
+        last = _transport(x[-1], tangents[-1], tangents[0])
+        twist -= distance * math.atan2(last @ y[0], last @ x[0])
+    co, si = np.cos(twist)[:, None], np.sin(twist)[:, None]
+    x, y = x*co + y*si, y*co - x*si
     angle = np.arange(segments) * (2 * np.pi / segments)
-    circle = x[:, None] * np.cos(angle)[:, None] + y[:, None] * np.sin(angle)[:, None]
+    u, v = np.cos(angle), np.sin(angle)
+    if band is not None:
+        width, depth = band
+        if width <= 0 or depth <= 0:
+            raise ValueError("Band width and depth must be positive.")
+        u = np.sign(u) * np.sqrt(abs(u)) * width / 2
+        v = np.sign(v) * np.sqrt(abs(v)) * depth / 2
+        radii /= radii[0]
+    section = x[:, None] * u[:, None] + y[:, None] * v[:, None]
     count = n - int(radii[-1] == 0)
-    rings = points[:count, None] + circle[:count] * radii[:count, None, None]
-    # Use a single tip vertex for a pointed sweep, never a collapsed ring.
-    vertices = np.vstack((rings.reshape(-1, 3), points[0], points[-1]))
+    rings = points[:count, None] + section[:count] * radii[:count, None, None]
+    vertices = rings.reshape(-1, 3)
     ids = np.arange(count * segments).reshape(count, segments)
     nxt = np.roll(ids, -1, axis=1)
-    a, b = ids[:-1].ravel(), nxt[:-1].ravel()
-    sides = np.vstack((np.column_stack((a, b, a+segments)), np.column_stack((b, b+segments, a+segments))))
-    bottom = np.column_stack((nxt[0], ids[0], np.full(segments, len(vertices)-2)))
-    top = np.column_stack((ids[-1], nxt[-1], np.full(segments, len(vertices)-1)))
-    return tm.Trimesh(vertices, np.vstack((sides, bottom, top)), process=False)
+    a, b = (ids.ravel(), nxt.ravel()) if closed else (ids[:-1].ravel(), nxt[:-1].ravel())
+    c, d = (a + segments) % len(vertices), (b + segments) % len(vertices)
+    faces = np.vstack((np.column_stack((a, b, c)), np.column_stack((b, d, c))))
+    if not closed:
+        vertices = np.vstack((vertices, points[0], points[-1]))
+        bottom = np.column_stack((nxt[0], ids[0], np.full(segments, len(vertices)-2)))
+        top = np.column_stack((ids[-1], nxt[-1], np.full(segments, len(vertices)-1)))
+        faces = np.vstack((faces, bottom, top))
+    return tm.Trimesh(vertices, faces, process=False)
 
 
 def mirror_pair(mesh, axis="x"):
@@ -160,8 +193,8 @@ def export(parts, name, *, project=None, preview=None, replace=None):
             raise ValueError("Use a new .html preview path.")
         scene = tm.Scene()
         for mesh, color in parts:
-            # Unity +Z faces away from the viewer. glTF has the opposite handedness.
-            copy = mesh.copy().apply_transform(np.diag([1, 1, -1, 1]))
+            # Keep the avatar front (+Z) facing the glTF camera. Convert handedness on X.
+            copy = mesh.copy().apply_transform(np.diag([-1, 1, 1, 1]))
             copy.visual = tm.visual.ColorVisuals(mesh=copy, vertex_colors=[*bytes.fromhex(color[1:]), 255])
             scene.add_geometry(copy)
         html = scene_to_html(scene)
