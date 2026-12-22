@@ -21,7 +21,7 @@ HELPER = "DshAccessory"
 HOLDER = "DSH Accessory "
 MODES = ("auto", "bone", "armature")
 ORIGINS = ("auto", "avatar", "bone")
-ASSET_SUFFIXES = (".prefab", ".fbx")
+ASSET_SUFFIXES = (".prefab", ".fbx", ".dshmesh")
 # UnityEngine.HumanBodyBones, without LastBone.
 BONES = (
     "Hips LeftUpperLeg RightUpperLeg LeftLowerLeg RightLowerLeg LeftFoot RightFoot Spine Chest Neck Head "
@@ -51,6 +51,28 @@ def vector(recipe, key, limit, label):
     return [float(v) for v in value]
 
 
+def material_style(root, recipe, asset, mode, materials_from):
+    """Scope automatic styling to untextured, generated models. Never restyle a purchased prefab."""
+    mesh = asset.lower().endswith(".dshmesh")
+    style = recipe.get("materialStyle", "auto" if mesh and not materials_from else "")
+    if "materialStyle" not in recipe and not style:
+        return ""
+    if not isinstance(style, str) or not style or materials_from or mode == "armature":
+        raise WorkflowError("Use materialStyle only on generated bone accessories and without materialsFrom.")
+    if not mesh:
+        folder = Path(asset).parent
+        source = inside(root, (folder / "recipe.json").as_posix())
+        if (folder.parent != Path(toggle.MODELS) or asset != f"{folder.as_posix()}/{folder.name}.fbx"
+                or toggle.read_result(source).get("kind") != "make"):
+            raise WorkflowError("materialStyle requires a .dshmesh or a DSH make FBX.")
+    if style not in ("auto", "original"):
+        if (not style.startswith("Assets/") or not style.lower().endswith(".mat") or "\\" in style
+                or any(part in ("", ".", "..") for part in style.split("/"))
+                or style.startswith(ACCESSORIES.as_posix() + "/") or not inside(root, style).is_file()):
+            raise WorkflowError("materialStyle must be auto, original or an existing avatar .mat under Assets/.")
+    return style
+
+
 def load_recipe(root, name):
     """Read and check Assets/DSH/Accessories/<name>/recipe.json; returns the Unity request part and its path."""
     path = recipe_dir(root, name) / "recipe.json"
@@ -66,7 +88,7 @@ def load_recipe(root, name):
     if (not isinstance(asset, str) or not asset.startswith("Assets/") or "\\" in asset or
             any(part in ("", ".", "..") for part in asset.split("/")) or
             not asset.lower().endswith(ASSET_SUFFIXES)):
-        raise WorkflowError("'asset' must be a .prefab or .fbx path under Assets/ (forward slashes).")
+        raise WorkflowError("'asset' must be a .prefab or .fbx or .dshmesh path under Assets/ (forward slashes).")
     if not inside(root, asset).is_file():
         raise WorkflowError(f"The asset does not exist: {asset}")
     if asset.startswith(ACCESSORIES.as_posix() + "/"):
@@ -74,6 +96,8 @@ def load_recipe(root, name):
     mode = recipe.get("mode", "auto")
     if mode not in MODES:
         raise WorkflowError(f"'mode' must be one of {', '.join(MODES)}.")
+    if mode == "armature" and asset.lower().endswith(".dshmesh"):
+        raise WorkflowError("A .dshmesh is a rigid accessory. Use bone mode.")
     bone = recipe.get("bone", "Head")
     if bone not in BONES:
         raise WorkflowError(f"'bone' must be a humanoid bone name such as Head, Chest, LeftHand or Hips.")
@@ -100,7 +124,7 @@ def load_recipe(root, name):
     if materials_from:
         if (not isinstance(materials_from, str) or not materials_from.startswith("Assets/") or "\\" in materials_from or
                 not materials_from.lower().endswith(ASSET_SUFFIXES) or not inside(root, materials_from).is_file()):
-            raise WorkflowError("'materialsFrom' must be an existing .prefab or .fbx under Assets/.")
+            raise WorkflowError("'materialsFrom' must be an existing .prefab or .fbx or .dshmesh under Assets/.")
     follow, drop_menu = "proxy", ""
     hold, world = recipe.get("hold", False), recipe.get("world", False)
     if hold not in (False, None):
@@ -131,6 +155,9 @@ def load_recipe(root, name):
                "scale": float(scale), "fitHead": fit_head, "menu": menu, "hide": hide, "materialsFrom": materials_from,
                "defaultOn": default_on, "follow": follow, "dropMenu": drop_menu, "physBones": phys_bones,
                "folder": (ACCESSORIES / name).as_posix()}
+    style = material_style(root, recipe, asset, mode, materials_from)
+    if style:
+        request["materialStyle"] = style
     return request, path
 
 
@@ -161,6 +188,12 @@ def fingerprint(root, recipe, path):
     files = [[path.name, digest(path)], [recipe["asset"], digest(inside(root, recipe["asset"]))]]
     if recipe["materialsFrom"]:
         files.append([recipe["materialsFrom"], digest(inside(root, recipe["materialsFrom"]))])
+    style = recipe.get("materialStyle", "")
+    if style:
+        for material in sorted(path.parent.glob("DSHStyle_*.mat")):
+            files.append([material.name, digest(inside(root, material))])
+    if style.startswith("Assets/"):
+        files.append([style, digest(inside(root, style))])
     return files
 
 
@@ -242,6 +275,8 @@ def plan(root, args):
     if args.verify_sdk:
         request["verifySdk"] = True
     planned = [scene_path]
+    if recipe.get("materialStyle") not in (None, "original"):
+        planned.append(f"{recipe['folder']}/DSHStyle_*.mat (when a compatible avatar material is found)")
     if recipe["hide"] and recipe["menu"]:
         planned.append(f"{recipe['folder']}/{recipe['name']}_hide.anim")
     if recipe["dropMenu"]:
@@ -292,6 +327,12 @@ def remove_plan(root, args):
     output, helpers = toggle.scene_plan(root, request, scene, planned, [[p, digest(root / p)] for p in files])
     output.update(inScene=in_scene, deletesFiles=exists and not args.keep_files,
                   note="The attached prefab or model itself is kept.")
+    if exists and not args.keep_files and any(folder.glob("DSHStyle_*.mat")):
+        from unity_texture import outside_references
+        references = outside_references(root, folder, scene_path)
+        if references:
+            output.update(ok=False, otherReferences=references,
+                          error="Other assets use these accessory materials. Remove with --keep-files.")
     return output, helpers
 
 

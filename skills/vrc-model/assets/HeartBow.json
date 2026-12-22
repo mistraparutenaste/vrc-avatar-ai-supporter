@@ -1,0 +1,24 @@
+{
+  "name": "HeartBow",
+  "kind": "make",
+  "parts": [
+    {
+      "name": "Loop", "shape": "tube", "section": "flat", "closed": true,
+      "width": 0.032, "depth": 0.002, "mirror": true, "color": "#AD325B",
+      "face": [0, 0, 1], "segments": 30,
+      "points": [[0.006, 0, 0.003], [0.032, 0.006, 0.008], [0.060, 0.009, 0.005],
+                 [0.062, 0.007, -0.006], [0.032, 0.002, -0.010], [0.006, 0, -0.004]]
+    },
+    {
+      "name": "Tail", "shape": "tube", "section": "flat", "mirror": true,
+      "width": 0.019, "depth": 0.002, "taper": 1.15, "color": "#AD325B",
+      "points": [[0.005, -0.005, -0.006], [0.017, -0.024, -0.009],
+                 [0.026, -0.045, -0.006], [0.039, -0.058, 0.001]]
+    },
+    {"shape": "sphere", "size": [0.030, 0.030, 0.025], "color": "#AD325B"},
+    {"shape": "extrude", "outline": "heart", "size": [0.026, 0.024, 0.005],
+     "position": [0, 0, 0.012], "depth": 0.005, "color": "#E6B667"},
+    {"shape": "extrude", "outline": "heart", "size": [0.020, 0.018, 0.003],
+     "position": [0, 0, 0.015], "depth": 0.003, "color": "#FBD6E0"}
+  ]
+}
