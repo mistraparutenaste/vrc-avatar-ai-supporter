@@ -71,6 +71,19 @@ class AccessoryWorkflowTests(unittest.TestCase):
         changed = self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
         self.assertNotEqual(changed["preview"], plan["preview"])
 
+    def test_dshmesh_is_a_rigid_accessory_and_part_of_preview(self):
+        self.write("Assets/Avatar.unity", "scene\n")
+        path = "Assets/DSH/Models/Hat.dshmesh"
+        model = self.write(path, "original")
+        self.recipe(asset=path, mode="bone", origin="bone")
+        first = self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
+        self.assertIn("Assets/DSH/Editor/DshMeshImporter.cs", first["plannedPaths"])
+        model.write_bytes(b"revised")
+        second = self.json_output(self.cli("unity_accessory.py", "preview", *ARGS))
+        self.assertNotEqual(first["preview"], second["preview"])
+        self.recipe(asset=path, mode="armature")
+        self.assertIn("rigid", self.cli("unity_accessory.py", "preview", *ARGS).stdout)
+
     def test_auto_scale_asks_unity_to_size_the_item_to_the_head(self):
         self.write("Assets/Avatar.unity", "scene\n")
         self.write("Assets/Items/Hat.prefab", "prefab\n")

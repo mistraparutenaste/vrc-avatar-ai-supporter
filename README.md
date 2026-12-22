@@ -185,6 +185,7 @@ AI エージェントに任せる場合は、エージェントが確認しま�
 | lilToon の色・影・輪郭線を調整する | 「髪の影を薄くして、輪郭線を細くして」 | VRCFury、lilToon か Poiyomi のマテリアル |
 | 体型の調整と貫通の修正 | 「服の下の体を消して、胸を少し大きくして」 | Modular Avatar、Avatar Optimizer |
 | 小物・髪・衣装を付ける | 「このウルフヘアを付けて」 | Modular Avatar |
+| Python で小物を作る | 「金のリング付きの角を左右に作って。高さは 14 cm」 | [DSH3D の追加ライブラリ](#python-で小物を作る) |
 | Blender で作る・非対応衣装を着せる | 「Selestia 用のこのコートを Salt に着せて」 | Blender、Modular Avatar |
 | 揺れ物を調整する | 「後ろ髪をもっとふわっと揺れるようにして、しっぽは掴めないようにして」 | なし |
 | 目線と部分的な大きさを変える | 「目線が低いので直して。頭を少し大きくして」 | 手だけ・胸だけを変えるときは Modular Avatar |
@@ -263,6 +264,24 @@ FBX を変えずに、アバターの形を調整します。
 ```
 
 エージェントが候補とボーンを調べて付け方を示し、VRChat と同じようにビルドした改変前後の画像で位置を確かめてから、確認を取って適用します。「付けた小物を一覧にして」「WolfHair を外して」とも頼めます。
+
+### Python で小物を作る
+
+DSH3D は Python で形を定義する小物用のライブラリです。曲線に沿って太さを変えたり、穴を開けたり、左右対称に複製できます。Blender は不要です。
+パッケージのルートで次を実行すると、角のサンプルをブラウザで回して確認できます。
+
+```powershell
+python -m venv "$env:LOCALAPPDATA\DSH3D\venv"
+$py = "$env:LOCALAPPDATA\DSH3D\venv\Scripts\python.exe"
+& $py -m pip install --only-binary=:all: -r tools/requirements-dsh3d.txt
+& $py -B tools/dsh3d_horns.py --height 0.14 --preview "$env:TEMP\Horns14.html"
+```
+
+表示された HTML を開きます。再出力には別のファイル名を指定してください。
+Unity で使うには `--preview` の代わりに `--project 'プロジェクトのパス'` を指定します。
+`Assets/DSH/Models/DemonHorns.dshmesh` を生成し、DSH の Editor ヘルパーがメッシュと単色マテリアルを読み込みます。
+ヘルパーの準備と更新方法は [コード例と手順](skills/vrc-model/SKILL.md) を参照してください。
+ボーンやウェイトのある衣装の調整には、引き続き Blender を使います。
 
 ### Blender で作る・非対応衣装を着せる
 

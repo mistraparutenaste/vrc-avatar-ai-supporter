@@ -70,6 +70,7 @@ LEGACY = {
     "DshQuest.cs": (),  # added in 0.21.0
     "DshInspector.cs": ("b176272976ede8635890d7e85da081b5959bb318",),  # 0.22.0 - 0.26.0
     "DshOptimize.cs": (),  # added in 0.22.0
+    "DshMeshImporter.cs": (),
 }
 HELPERS = tuple(LEGACY)
 LOCAL_IGNORE = b"/.dsh/"
@@ -89,7 +90,7 @@ PHYSBONES = "Assets/DSH/PhysBones"
 PROPORTIONS = "Assets/DSH/Proportions"
 # Expression recipes and the controller, clips and menu generated from them; DSH owns this folder.
 EXPRESSIONS = "Assets/DSH/Expressions"
-# Models made or fitted in Blender (FBX, textures, the .blend and its recipe); DSH owns this folder.
+# DSH3D models and Blender builds (FBX, textures, the .blend and its recipe); DSH owns this folder.
 MODELS = "Assets/DSH/Models"
 # Menu tidying, polygon reduction and Android (Quest) conversion recipes; DSH owns these folders.
 MENUS = "Assets/DSH/Menus"

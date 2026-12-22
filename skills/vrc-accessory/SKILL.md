@@ -39,7 +39,7 @@ python -B $acc candidates --project '<project>' --scene 'Assets/Avatar.unity' --
 
 | 項目 | 内容 |
 |---|---|
-| `asset` | 付ける `.prefab` / `.fbx`（`Assets/` 相対、アバター自体は不可） |
+| `asset` | 付ける `.prefab` / `.fbx` / `.dshmesh`（`Assets/` からのパス）。`vrc-model` で作る `.dshmesh` は `mode: bone`、`origin: bone`。アバター自体は付けられない |
 | `mode` / `bone` | `bone`: 1 ボーンへ装着（MA Bone Proxy、`bone` 既定 `Head`）。`armature`: 骨組み統合（MA Setup Outfit）。`auto`（既定）は `kind` で決定 |
 | `origin` | `avatar`: 元位置のまま（専用髪・小物）。`bone`: 原点をボーン位置へ（汎用帽子・Blender 製）。`auto`（既定）はメッシュがボーンから 0.5m 以内なら `avatar` |
 | `position` / `rotation` / `scale` | 微調整（x 右、y 上、z 前、メートル・度、ボーン中心）。汎用帽子は `bone: Head`、`scale: "auto"` で頭幅に自動合わせ（結果の `headFit`）してから微調整 |

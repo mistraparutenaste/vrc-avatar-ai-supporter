@@ -21,7 +21,7 @@ HELPER = "DshAccessory"
 HOLDER = "DSH Accessory "
 MODES = ("auto", "bone", "armature")
 ORIGINS = ("auto", "avatar", "bone")
-ASSET_SUFFIXES = (".prefab", ".fbx")
+ASSET_SUFFIXES = (".prefab", ".fbx", ".dshmesh")
 # UnityEngine.HumanBodyBones, without LastBone.
 BONES = (
     "Hips LeftUpperLeg RightUpperLeg LeftLowerLeg RightLowerLeg LeftFoot RightFoot Spine Chest Neck Head "
@@ -66,7 +66,7 @@ def load_recipe(root, name):
     if (not isinstance(asset, str) or not asset.startswith("Assets/") or "\\" in asset or
             any(part in ("", ".", "..") for part in asset.split("/")) or
             not asset.lower().endswith(ASSET_SUFFIXES)):
-        raise WorkflowError("'asset' must be a .prefab or .fbx path under Assets/ (forward slashes).")
+        raise WorkflowError("'asset' must be a .prefab or .fbx or .dshmesh path under Assets/ (forward slashes).")
     if not inside(root, asset).is_file():
         raise WorkflowError(f"The asset does not exist: {asset}")
     if asset.startswith(ACCESSORIES.as_posix() + "/"):
@@ -74,6 +74,8 @@ def load_recipe(root, name):
     mode = recipe.get("mode", "auto")
     if mode not in MODES:
         raise WorkflowError(f"'mode' must be one of {', '.join(MODES)}.")
+    if mode == "armature" and asset.lower().endswith(".dshmesh"):
+        raise WorkflowError("A .dshmesh is a rigid accessory. Use bone mode.")
     bone = recipe.get("bone", "Head")
     if bone not in BONES:
         raise WorkflowError(f"'bone' must be a humanoid bone name such as Head, Chest, LeftHand or Hips.")
@@ -100,7 +102,7 @@ def load_recipe(root, name):
     if materials_from:
         if (not isinstance(materials_from, str) or not materials_from.startswith("Assets/") or "\\" in materials_from or
                 not materials_from.lower().endswith(ASSET_SUFFIXES) or not inside(root, materials_from).is_file()):
-            raise WorkflowError("'materialsFrom' must be an existing .prefab or .fbx under Assets/.")
+            raise WorkflowError("'materialsFrom' must be an existing .prefab or .fbx or .dshmesh under Assets/.")
     follow, drop_menu = "proxy", ""
     hold, world = recipe.get("hold", False), recipe.get("world", False)
     if hold not in (False, None):
