@@ -5,6 +5,8 @@ description: ビルド後の Expressions メニューを一覧し、項目の移
 
 # メニューの整理
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 作者メニューアセットは非破壊。`DSH Menu <名前>` に VRCFury の Move/Rename・Set Icon・Reorder を付与しビルド最後に適用するため、作者・VRCFury・MA・DSH の全項目を動かせる。レシピは `Assets/DSH/Menus/<名前>/recipe.json`、VRCFury 必須。
 
 ```powershell

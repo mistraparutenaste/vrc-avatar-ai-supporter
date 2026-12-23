@@ -5,6 +5,8 @@ description: 帽子・髪・小物・衣装の装着（ボーン・骨組み統�
 
 # 小物・髪・衣装を付ける
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 元の prefab / FBX とアバター本体は変えない。アバター直下に `DSH Accessory <名前>` を作って配置し、レシピは `Assets/DSH/Accessories/<名前>/recipe.json` に置く。Modular Avatar 必須（`menu` 使用時は VRCFury も）。
 
 ```powershell

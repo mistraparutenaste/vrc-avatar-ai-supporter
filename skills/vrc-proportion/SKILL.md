@@ -5,6 +5,8 @@ description: 一人称ビューポイント（目線）の位置調整と、頭�
 
 # ビューポイントと部分的な大きさ
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 FBX 非破壊。ビューポイントは Avatar Descriptor、大きさはボーンスケール（シーンオーバーライド）か MA Scale Adjuster で変更。レシピは `Assets/DSH/Proportions/<名前>/recipe.json`。
 
 ```powershell

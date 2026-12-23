@@ -530,6 +530,8 @@ class SetupGuiTests(unittest.TestCase):
                 self.assertIn("Installer.bat", readme_text)
                 self.assertNotIn("{{VERSION}}", readme_text)
 
+                self.assertIn("Script/tools/check-update.ps1", names)
+                self.assertIn("Script/docs/UPDATE.md", names)
                 self.assertIn("Script/package.json", names)
                 self.assertIn("Script/installer/setup-gui.ps1", names)
                 self.assertIn("Script/.antigravity-plugin/plugin.json", names)

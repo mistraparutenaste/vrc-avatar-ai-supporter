@@ -5,6 +5,8 @@ description: 非対応衣装・髪を着せる一連の手順（Blender 合わ�
 
 # 非対応衣装を着せる（一連の流れ）
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 各段の詳細は `vrc-blender-model`（`references/fit.md`）・`vrc-accessory`・`vrc-shape-adjust`・`vrc-verify` を参照。ここではつなぎ方と判定基準を扱う。元 FBX・prefab・アバターは非破壊。各段の適用前に明示的な確認を取る。
 
 ```powershell

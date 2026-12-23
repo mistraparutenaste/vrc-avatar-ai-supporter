@@ -5,6 +5,8 @@ description: Python コードや make レシピから小物を生成。Blender �
 
 # Python で小物を作る
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 静的な小物向け。FBX の調査、衣装・髪の骨格やウェイトの調整、揺れ物は `vrc-blender-model` を使う。
 生成だけなら Unity も Blender も起動しない。モデルの Python は実行コードなので、出所不明のスクリプトは実行しない。
 

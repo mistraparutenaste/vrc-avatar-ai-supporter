@@ -5,6 +5,8 @@ description: 初回のプロジェクト診断と、配置済み衣装への VRC
 
 # 初回診断と衣装トグル
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 ## プロジェクトを調べる
 
 Python 3.10+ を使用（`python` 不可時は `py -3`）。DSH で `<pkg>` が不明なときは `$env:DSH_PROFILE_DIR` または `%USERPROFILE%\.dsh\profiles\<profile>\node_modules\dsh-vrc-unity-supporter` を確認。

@@ -5,6 +5,8 @@ description: VRCQuestTools で同一シーンから Quest（Android）版を作�
 
 # Quest（Android）版
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 アバターは複製せず、ルートに **VQT Avatar Converter Settings**、外す揺れ物に **VQT Platform Component Remover** を付与（Android ビルド時のみ変換・PC 版不変）。レシピは `Assets/DSH/Quest/<名前>/recipe.json`。
 **VRCQuestTools 2.x+**（`com.github.kurotu.vrc-quest-tools`、`https://kurotu.github.io/vpm-repos/vpm.json`）を VCC/ALCOM で導入済み、かつアップロードには Unity Hub の **Android Build Support** が必要（`read` の `androidModule`）。
 

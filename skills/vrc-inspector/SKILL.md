@@ -5,6 +5,8 @@ description: Unity Inspector の表示名・値・Prefab 上書きを実測取�
 
 # Inspector の値を読む
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 `unity_inspector.py` は Unity バッチでコンポーネントの SerializedObject を読み、Prefab 値＋シーン上書き後の保存値を Inspector と同じ表示名で返す（非破壊、Unity を閉じて実行）。階層や参照探索は `vrc-asset-read`（YAML・高速）、**項目の値**はこちらを使う。
 
 ```powershell
