@@ -5,6 +5,8 @@ description: ハンドジェスチャー表情・メニュー固定表情・ほ�
 
 # 表情の改変
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 アバター既存アニメーターは非破壊。レシピフォルダの `Generated/` に FX・アニメーション・メニューを生成し、`DSH Expression <名前>` に MA（Merge Animator / Parameters / Menu Installer）で追加する。DSH レイヤーは作者レイヤーの後ろに入るため**レシピに書いたシェイプキーだけ**上書きする。レシピは `Assets/DSH/Expressions/<名前>/recipe.json`、Modular Avatar 必須。
 
 ```powershell

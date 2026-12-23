@@ -5,6 +5,8 @@ description: PSD なしで lilToon・Poiyomi の色・影・輪郭線・発光�
 
 # lilToon・Poiyomi の調整（マテリアルの値 → バリエーション）
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 テクスチャは描き変えず、マテリアルを複製して値だけを変える（PSD・PhotoCraft 不要、VRCFury で切替）。
 CLI とフォルダ（`Assets/DSH/Variants/<名前>/recipe.json`）は `vrc-texture-variant` と共通で、1 レシピで `textures` と `materials` を併用可。
 

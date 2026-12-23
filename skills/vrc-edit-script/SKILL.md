@@ -5,6 +5,8 @@ description: 同梱コマンド外の改変を Unity Editor スクリプトで�
 
 # Editor スクリプトで改変を適用する
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 同梱コマンドがある改変は該当スキルを優先し、対象外（新規 PhysBone、コンタクト/SPS、MA メニュー部品組み替え、既存アニメーター、アバター prefab のシーン配置等）のみこの手順を使う。使用前に同梱コマンドで足りない理由をユーザーに伝える。
 
 シーン/プレハブの YAML 直接編集は厳禁（GUID と参照が壊れる）。PowerShell スクリプトは未署名のため必ず `powershell -NoProfile -ExecutionPolicy Bypass -File "<pkg>\tools\unity-run.ps1" -Project "<proj>" -Method "<...>"` で呼ぶ（`<pkg>` 不明時は `doctor.ps1` で確認）。

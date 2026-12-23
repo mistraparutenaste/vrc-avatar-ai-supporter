@@ -5,6 +5,8 @@ description: Unity を開かずに階層・GUID 参照・参照切れ・導入�
 
 # プロジェクトを開かずに読む
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 `unity_inspect.py` は Unity を起動せず `Assets/`・`Packages/` の YAML と `.meta` を読む（高速・ロック不要・Unity 起動中でも可）。詳細は `python -B <pkg>/tools/unity_inspect.py --help`。
 
 ## 1. まず全体像: `report`

@@ -27,6 +27,8 @@
 
                 Start read-only in the current workspace without asking to copy templates, set up Git, or close Unity (ask for a project path only if unidentified). Load the matching vrc-* skill for each task (start with vrc-first-run for first diagnosis or simple outfit toggles).
 
+                Once per avatar request, follow <pkg>/docs/UPDATE.md before starting. Only for a newer stable release, offer 更新する or 今はやめておく and wait for explicit consent before updating. Skip silently if offline.
+
                 For photos, use vrc-photo with bundled SNAP. Use unity_inspect.py map for folder discovery and vrc-verify for deliverable checks.
 
                 Common workflow:

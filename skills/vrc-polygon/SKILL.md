@@ -5,6 +5,8 @@ description: Meshia でビルド時にポリゴン数（三角形数）を削減
 
 # ポリゴン削減
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 FBX・メッシュ非破壊。各メッシュに Meshia Mesh Simplifier（NDMF）を付けビルド時に削減する。レシピは `Assets/DSH/Polygons/<名前>/recipe.json`。
 **Meshia**（`com.ramtype0.meshia.mesh-simplification`、`https://ramtype0.github.io/VpmRepository/`）を VCC/ALCOM で導入済みであること。三角形数が `limitedBy` のときのみ使用（Skinned Mesh / マテリアル数は `vrc-optimize`、服の下の体は `vrc-shape-adjust` が先）。
 

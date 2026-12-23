@@ -5,6 +5,8 @@ description: 付属 PSD から PhotoCraft で衣装・肌・髪・瞳の色違�
 
 # 色違い・スキン改変（PSD → バリエーション）
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 PSD が無い・マテリアル値だけ変えたい場合は `vrc-material-adjust`。
 元 PSD・テクスチャ・マテリアルは非破壊。成果物はすべて `Assets/DSH/Variants/<名前>/` に生成する（VRCFury で切替）。
 

@@ -5,6 +5,8 @@ description: 髪・スカート・しっぽの PhysBone 揺れ調整、掴み/�
 
 # 揺れ物の調整（PhysBone）
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 元 prefab 非破壊。値はシーンオーバーライド保存、コライダーは Humanoid ボーン下に `DSH Collider <レシピ名> <名前>` として追加。レシピは `Assets/DSH/PhysBones/<名前>/recipe.json`。
 
 ```powershell

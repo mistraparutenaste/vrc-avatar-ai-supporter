@@ -5,6 +5,8 @@ description: VRChat 性能ランク（PC/Mobile）の計測・判断と同期パ
 
 # 性能予算
 
+依頼開始時に一度だけ[ツールの更新確認](../../docs/UPDATE.md)を行い、新版があれば「更新する」「今はやめておく」を選んでもらう。
+
 VRChat の Performance Rank は最弱項目で決まる静的解析。**目標は PC で Good（届かなければ Medium）、Mobile は Medium 以内**（Poor 以上はブロックされ、上限超過コンポーネントは丸ごと削除される）。
 
 ## 1. 上限値（完全な表は `assets/limits.json`）

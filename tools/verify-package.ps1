@@ -27,6 +27,7 @@ $required = @(
     'templates/Editor/DshApply.cs', 'templates/Editor/DshInspect.cs',
     'templates/Editor/DshOutfitToggle.cs', 'skills/vrc-first-run/SKILL.md',
     'templates/AGENTS.template.md', 'templates/gitignore.template',
+    'tools/check-update.ps1', 'docs/UPDATE.md',
     'tools/doctor.ps1', 'tools/unity-run.ps1', 'tools/unity_inspect.py',
     'tools/unity-environment.ps1', 'tools/unity_toggle.py', 'tools/unity_texture.py',
     'templates/Editor/DshTextureVariant.cs', 'templates/Editor/DshCapture.cs',
