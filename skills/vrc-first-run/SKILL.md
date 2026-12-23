@@ -44,7 +44,7 @@ python -B $tool preview @target
 python -B $tool apply @target --approved-preview '<preview の値>'
 ```
 
-初回のUnityコンパイルに時間がかかる場合は、DSHではジョブ機能、Claude Codeではバックグラウンド実行で回す。Codexではタイムアウトを長めに指定し、切れたら `unity-cli` §6 に従う。結果とログは `.dsh/runs` に保存される。`--verify-sdk` はシーンを保存した後にアバターのコピーをSDKの前処理に通す。ローカルのGit除外には `.dsh/` と、SDK検証時に使うVRCFuryの一時ビルド出力が入る。
+初回のUnityコンパイルに時間がかかる場合は、DSHではジョブ機能で回す。Codexではタイムアウトを長めに指定し、切れたら `unity-cli` §6 に従う。結果とログは `.dsh/runs` に保存される。`--verify-sdk` はシーンを保存した後にアバターのコピーをSDKの前処理に通す。ローカルのGit除外には `.dsh/` と、SDK検証時に使うVRCFuryの一時ビルド出力が入る。
 
 3. 適用時に同名候補が返ったら `targets` で対象を確認し、選び直したプレビューを提示する。`changes` は現在のGit差分、`checkpoint` は元のGitコミット。エラー時は `unity.error` と `log` を調べ、シーンが保存済みかも伝える。
 4. 保存結果と `unity.sdkVerification` の結果をそれぞれ報告する。`passed` なら生成済みのメニュー名と衣装のオン・オフを切り替えるキーを確認できたことを伝える。メニューの項目が多いと VRCFury は残りを「Next」の先のページに回すので、VRChat で開く位置は `menuLocation`（例: `Next/衣装/パーカー`）で伝える。`failed` または `inconclusive` なら理由を示す。SDK検証だけ再試行するときは、保存済みのトグルと同じ依頼を新たにプレビューして実行できる。VRChatクライアントでの動作は、ユーザーが **Build & Test** を実行し、報告されたメニューを開いて衣装の表示・非表示を確認する。

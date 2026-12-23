@@ -42,13 +42,3 @@
   VRCFury の `Builds` と同じく、ローカルの Git 除外に入れる。
 - VRCFury の公開 API にマテリアル差し替えは無いので、`m_Materials.Array.data[i]` を切り替えるアニメーションを作り、
   `FuryToggle.GetActions().AddAnimationClip()` に渡す。
-
-## Claude Code で MCP として使う（任意）
-
-対話しながら PSD を触りたいときは、PhotoCraft の MCP サーバーも登録できる。DSH 版と共通の手順は CLI だけで完結する。
-
-```bash
-claude mcp add photocraft -- "C:\Program Files\ArtCraft\PhotoCraft\photocraft-cli.exe" mcp --automation-read-root "<PSD のフォルダ>" --automation-write-root "<project>\Assets\DSH\Variants"
-```
-
-書き込み先はバリエーションのフォルダに限る。元の PSD のフォルダには書き込み権限を渡さない。

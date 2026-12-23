@@ -516,7 +516,7 @@ function Render-AgentCards {
                 $curL = $state.Locale
                 Start-AsyncTask -Title ($curL.agents.workingInstall -f $ag.DisplayName) -Detail $curL.busy.wait -WorkScript {
                     param($AgentId, $Root, $LogCallback)
-                    Install-SetupPluginForAgent -AgentId $AgentId -PackageRoot $Root -SourceMode 'github' -LogCallback $LogCallback
+                    Install-SetupPluginForAgent -AgentId $AgentId -PackageRoot $Root -SourceMode 'local' -LogCallback $LogCallback
                 } -Params @{ AgentId = $ag.Id; Root = $packageRoot } -Context $ag -OnComplete {
                     param($res, $err, $ctx)
                     if ($res -and $res.Success) {
@@ -672,7 +672,7 @@ function Render-ProjectResults {
 function Render-DoneSlide {
     $installedIds = @()
     if ($state.AgentStatus) {
-        $installedIds = @($state.AgentStatus | Where-Object { $_.PluginInstalled } | ForEach-Object { $_.Id })
+        $installedIds = @($state.AgentStatus | Where-Object { $_.PluginInstalled -and $_.Id -ne 'claude' } | ForEach-Object { $_.Id })
     }
     $proj = if ($state.ProjectStatus -and $state.ProjectStatus.ValidProject) { $state.ProjectStatus.ProjectPath } else { '' }
     $data = Get-SetupStarterPrompts -Language $state.Lang -AgentIds $installedIds -ProjectPath $proj
@@ -724,13 +724,6 @@ function New-UpgradePreviewSummary {
             CanInstall = $true; CanUninstall = $true
             Detail = (Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness')
             DocsUrl = 'https://www.deepseek.com/en/harness/'
-        },
-        [pscustomobject]@{
-            Id = 'claude'; DisplayName = 'Claude Code'; AppDetected = $true; PluginInstalled = $true
-            InstalledVersion = $curVer; TargetVersion = $curVer; NeedsUpdate = $false
-            CanInstall = $true; CanUninstall = $true
-            Detail = 'claude'
-            DocsUrl = 'https://code.claude.com/docs/en/setup'
         }
     )
     $outdated = @($mockAgents | Where-Object { $_.NeedsUpdate })
@@ -853,7 +846,7 @@ function Render-UpgradeSlide {
                 $curL = $state.Locale
                 Start-AsyncTask -Title ($curL.upgrade.workingOne -f $targetAg.DisplayName) -Detail $curL.busy.wait -WorkScript {
                     param($AgentId, $Root, $LogCallback)
-                    Install-SetupPluginForAgent -AgentId $AgentId -PackageRoot $Root -SourceMode 'github' -LogCallback $LogCallback
+                    Install-SetupPluginForAgent -AgentId $AgentId -PackageRoot $Root -SourceMode 'local' -LogCallback $LogCallback
                 } -Params @{ AgentId = $targetAg.Id; Root = $packageRoot } -Context $targetAg -OnComplete {
                     param($res, $err, $ctx)
                     if ($res -and $res.Success) {
@@ -1191,7 +1184,7 @@ for ($i = 0; $i -lt $dots.Count; $i++) {
         $results = [System.Collections.Generic.List[object]]::new()
         foreach ($aid in @($AgentIds)) {
             & $LogCallback "Updating plugin for $aid..."
-            $r = Install-SetupPluginForAgent -AgentId $aid -PackageRoot $Root -SourceMode 'github' -LogCallback $LogCallback
+            $r = Install-SetupPluginForAgent -AgentId $aid -PackageRoot $Root -SourceMode 'local' -LogCallback $LogCallback
             $results.Add([pscustomobject]@{
                 AgentId = $aid
                 Success = [bool]($r -and $r.Success)

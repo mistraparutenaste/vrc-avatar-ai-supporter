@@ -432,7 +432,6 @@
               <StackPanel Margin="30,0,0,14">
                 <TextBlock x:Name="TxtAgentsLead" Text="対応するAIエージェントアプリに、そのまま内容を貼り付けます。"
                            FontSize="14.5" Foreground="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                <TextBlock Text="・Claude Code" FontSize="14.5" Foreground="{StaticResource BodyText}" Margin="4,1"/>
                 <TextBlock Text="・Codex" FontSize="14.5" Foreground="{StaticResource BodyText}" Margin="4,1"/>
                 <TextBlock Text="・Antigravity" FontSize="14.5" Foreground="{StaticResource BodyText}" Margin="4,1"/>
                 <TextBlock Text="・DeepSeek Harness" FontSize="14.5" Foreground="{StaticResource BodyText}" Margin="4,1"/>

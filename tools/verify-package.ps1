@@ -48,6 +48,10 @@ $required = @(
     'templates/Editor/DshQuest.cs', 'tools/unity_quest.py', 'skills/vrc-quest/SKILL.md',
     'templates/Editor/DshInspector.cs', 'tools/unity_inspector.py', 'skills/vrc-inspector/SKILL.md',
     'templates/Editor/DshOptimize.cs', 'tools/unity_optimize.py', 'skills/vrc-optimize/SKILL.md',
+    'templates/Editor/DshVerify.cs', 'docs/SNAP-QA.md', 'tools/unity_snap.py', 'skills/vrc-photo/SKILL.md',
+    'templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE', 'templates/SNAP/Mistral/AvatarPhotoStudio/THIRD_PARTY_NOTICES.md',
+    'templates/SNAP/Mistral/AvatarPhotoStudio/Editor/PhotoStudioWindow.cs',
+    'templates/SNAP/Mistral/AvatarPhotoStudio/Editor/DshSnap.cs',
     'install.cmd', 'setup.cmd',
     'installer/install.cmd', 'installer/install.ps1',
     'installer/uninstall.cmd', 'installer/uninstall.ps1',
@@ -72,10 +76,10 @@ foreach ($ps1 in Get-ChildItem $root -Filter *.ps1 -Recurse) {
 }
 
 # 2. skill directory names must match the SKILL.md name
-#    (skills/ is shared by DSH, Claude Code and Codex; claude/skills/ is Claude Code only,
+#    (skills/ is shared by DSH, Codex and Antigravity,
 #    codex/skills/ is Codex only)
 $skillDirs = @(Get-ChildItem (Join-Path $root 'skills') -Directory)
-foreach ($agentSkills in @('claude/skills', 'codex/skills')) {
+foreach ($agentSkills in @('codex/skills')) {
     $agentSkillPath = Join-Path $root $agentSkills
     if (Test-Path $agentSkillPath) { $skillDirs += Get-ChildItem $agentSkillPath -Directory }
 }
@@ -90,7 +94,7 @@ foreach ($dir in $skillDirs) {
 
 # 3. JSON parses, and carries no UTF-8 BOM (a BOM breaks JSON.parse in the Host)
 $jsonFiles = Get-ChildItem $root -Recurse -Include *.json -File |
-    Where-Object { $_.FullName -notmatch '\\(node_modules|\.git)\\' }
+    Where-Object { $_.FullName -notmatch '\\(node_modules|\.git|\.claude-plugin|\.claude|claude)\\' }
 foreach ($jsonFile in $jsonFiles) {
     $bytes = [System.IO.File]::ReadAllBytes($jsonFile.FullName)
     $rel = $jsonFile.FullName.Replace($root, '').TrimStart('\')
@@ -138,26 +142,20 @@ if (Test-Path $patchPath -PathType Leaf) {
     }
 }
 
-# 8. the Claude Code plugin manifest matches package.json and its marketplace entry.
-$pluginPath = Join-Path $root '.claude-plugin/plugin.json'
-$marketPath = Join-Path $root '.claude-plugin/marketplace.json'
-if (-not (Test-Path $pluginPath) -or -not (Test-Path $marketPath)) {
-    $problems.Add('missing: .claude-plugin/plugin.json or .claude-plugin/marketplace.json')
-} else {
-    try {
-        $plugin = Get-Content $pluginPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $market = Get-Content $marketPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($plugin.name -ne $pkgJson.name) { $problems.Add('plugin.json: name differs from package.json') }
-        if ($plugin.version -ne $pkgJson.version) { $problems.Add("plugin.json: version $($plugin.version) differs from package.json $($pkgJson.version)") }
-        $entry = @($market.plugins | Where-Object { $_.name -eq $plugin.name })
-        if ($entry.Count -ne 1) { $problems.Add('marketplace.json: no single plugins[] entry named like plugin.json') }
-        elseif ($entry[0].source -notmatch '^\./?$') { $problems.Add('marketplace.json: plugin source must be "./"') }
-        foreach ($p in @($plugin.skills)) {
-            if ($p -and -not (Test-Path (Join-Path $root $p))) { $problems.Add("plugin.json: skills path not found: $p") }
-        }
-    } catch { }  # invalid JSON is already reported by check 3
+# SNAP includes Japanese pose names and must keep the original Unity GUIDs.
+$snap = Join-Path $root 'templates/SNAP/Mistral/AvatarPhotoStudio'
+$guids = @{}
+foreach ($item in Get-ChildItem (Join-Path $root 'templates/SNAP') -Recurse) {
+    if ($item.Extension -eq '.meta') {
+        $m = Select-String -LiteralPath $item.FullName -Pattern '^guid: ([a-f0-9]{32})$'
+        if (-not $m -or $guids.ContainsKey($m.Line)) { $problems.Add("Invalid or duplicate GUID: $item") }
+        else { $guids[$m.Line] = $true }
+    } elseif (-not (Test-Path -LiteralPath ($item.FullName + '.meta'))) {
+        $problems.Add("Missing SNAP .meta: $item")
+    }
 }
-
+$null = & python -B (Join-Path $root 'tools/unity_snap.py') poses
+if ($LASTEXITCODE -ne 0) { $problems.Add('Invalid SNAP pose catalog. Check for gaps and duplicates.') }
 # 8b. the Codex plugin manifest matches package.json, declares its skills and interface,
 #     and the Codex marketplace points at the repository root.
 $codexPluginPath = Join-Path $root '.codex-plugin/plugin.json'
@@ -231,7 +229,7 @@ if (-not (Test-Path $agyRulesPath)) {
 #    - local references/ and assets/ links inside SKILL.md resolve to existing files
 #    - skill descriptions stay concise (<= 80 chars) so always-on system prompt lists stay lean
 $sharedSkills = @(Get-ChildItem (Join-Path $root 'skills') -Directory | ForEach-Object Name)
-foreach ($entryRel in @('claude/skills/vrc-avatar/SKILL.md', 'codex/skills/vrc-avatar/SKILL.md', 'rules/AGENTS.md', 'cordis.patch.yml')) {
+foreach ($entryRel in @('codex/skills/vrc-avatar/SKILL.md', 'rules/AGENTS.md', 'cordis.patch.yml')) {
     $entryPath = Join-Path $root $entryRel
     if (-not (Test-Path $entryPath)) { $problems.Add("missing: $entryRel"); continue }
     $entry = Get-Content $entryPath -Raw -Encoding UTF8

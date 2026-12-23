@@ -163,6 +163,8 @@ def inspect(request):
     reset_scene()
     objects = import_model(request["file"])
     result = dict(describe(objects), ok=True, file=request["file"])
+    if request.get("qa"):
+        result["quality"] = [quality(o) for o in objects if o.type == "MESH"]
     wanted = request.get("shapes")
     if wanted:
         mesh = next((o for o in objects if o.type == "MESH" and o.name == wanted), None)
@@ -731,8 +733,19 @@ def quality(obj):
               "openEdges": sum(1 for e in bm.edges if e.is_boundary),
               "nonManifoldEdges": sum(1 for e in bm.edges if not e.is_manifold and not e.is_boundary),
               "tinyFaces": sum(1 for f in bm.faces if f.calc_area() < 1e-10),
+              "degenerateFaces": sum(1 for f in bm.faces if f.calc_area() == 0),
+              "invalidVertices": sum(not all(map(math.isfinite, v.co)) for v in bm.verts),
+              "inconsistentNormals": sum(e.is_manifold and not e.is_contiguous for e in bm.edges),
+              "ngons": sum(len(f.verts) > 4 for f in bm.faces),
+              "emptySlots": sum(slot.material is None for slot in obj.material_slots),
               "uv": bool(obj.data.uv_layers), "materials": len(obj.material_slots)}
     bm.free()
+    armature = obj.find_armature()
+    if armature:
+        bones = {b.name for b in armature.data.bones if b.use_deform}
+        indices = {g.index for g in obj.vertex_groups if g.name in bones}
+        counts = [sum(g.group in indices and g.weight > 0 for g in v.groups) for v in obj.data.vertices]
+        report.update(unweighted=counts.count(0), overFourWeights=sum(c > 4 for c in counts))
     return report
 
 

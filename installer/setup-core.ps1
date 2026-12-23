@@ -447,7 +447,7 @@ function Copy-SetupPackageDirectory {
     $stamp = [guid]::NewGuid().ToString('N').Substring(0, 8)
     $stage = Join-Path $parent (".dsh-stage-$stamp")
     $backup = Join-Path $parent (".dsh-backup-$stamp")
-    $excludeDirs = @('.git', 'dist', 'tests', 'node_modules', '__pycache__')
+    $excludeDirs = @('.git', '.claude-plugin', '.claude', 'claude', 'dist', 'tests', 'node_modules', '__pycache__')
 
     try {
         if ($LogCallback) { & $LogCallback "Staging $Label to $stage..." }
@@ -651,41 +651,48 @@ function Get-SetupClaudePluginInfo {
     return [pscustomobject]@{ Installed = $installed; Version = $version }
 }
 
+function Get-SetupCodexHome {
+    if ($env:CODEX_HOME) { return $env:CODEX_HOME }
+    return (Join-Path $env:USERPROFILE '.codex')
+}
+
+function Test-SetupCodexBundle([string]$Root, [string]$Version) {
+    foreach ($rel in @('skills\vrc-photo\SKILL.md','tools\unity_snap.py',
+            'templates\SNAP\Mistral\AvatarPhotoStudio\Editor\DshSnap.cs',
+            'templates\SNAP\Mistral\AvatarPhotoStudio\Editor\PhotoStudioWindow.cs')) {
+        if (-not (Test-SetupPath -LiteralPath (Join-Path $Root $rel) -PathType Leaf)) { return $false }
+    }
+    foreach ($rel in @('.codex-plugin\plugin.json', 'package.json')) {
+        try {
+            $meta = Get-Content -LiteralPath (Join-Path $Root $rel) -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+            if ($meta.name -ne $script:SetupPackageName -or $meta.version -ne $Version) { return $false }
+        } catch { return $false }
+    }
+    return $true
+}
+
 function Get-SetupCodexPluginInfo {
     param([string]$CodexDir)
-    $installed = $false
+    $name = $script:SetupPackageName
+    $roots = @((Join-Path $CodexDir "plugins\$name"))
+    $cache = Join-Path $CodexDir "plugins\cache\$name\$name"
+    $roots += @(Get-ChildItem -LiteralPath $cache -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
     $version = ''
-    if (-not (Test-SetupPath -LiteralPath $CodexDir -PathType Container)) {
-        return [pscustomobject]@{ Installed = $false; Version = '' }
-    }
-    try {
-        $matches = @(Get-ChildItem -LiteralPath $CodexDir -Filter "*$($script:SetupPackageName)*" -Recurse -Depth 4 -ErrorAction SilentlyContinue)
-        if ($matches.Count -gt 0) {
-            $installed = $true
-            foreach ($m in $matches) {
-                $baseDir = if ($m.PSIsContainer) { $m.FullName } else { $m.DirectoryName }
-                foreach ($rel in @('.codex-plugin\plugin.json', 'package.json')) {
-                    $mf = Join-Path $baseDir $rel
-                    if (Test-SetupPath -LiteralPath $mf -PathType Leaf) {
-                        try {
-                            $meta = Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json
-                            if ($meta.version) {
-                                $cand = [string]$meta.version
-                                if (-not $version) {
-                                    $version = $cand
-                                } else {
-                                    $cmp = Compare-SetupVersion -VersionA $cand -VersionB $version
-                                    if ($null -ne $cmp -and $cmp -gt 0) { $version = $cand }
-                                }
-                                break
-                            }
-                        } catch { }
-                    }
-                }
+    $complete = $false
+    foreach ($base in $roots) {
+        $file = Join-Path $base '.codex-plugin\plugin.json'
+        if (-not (Test-SetupPath -LiteralPath $file -PathType Leaf)) { continue }
+        try {
+            $meta = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($meta.name -ne $name -or -not $meta.version) { continue }
+            $candidate = [string]$meta.version
+            if (-not $version -or (Compare-SetupVersion $candidate $version) -gt 0) {
+                $version = $candidate
+                $complete = Test-SetupCodexBundle $base $version
             }
-        }
-    } catch { }
-    return [pscustomobject]@{ Installed = $installed; Version = $version }
+        } catch { continue }
+    }
+    return [pscustomobject]@{ Installed = [bool]$version; Version = $version; Complete = $complete }
 }
 
 function Get-SetupAgentStatus {
@@ -707,7 +714,7 @@ function Get-SetupAgentStatus {
         $ClaudePluginsFile = Join-Path $env:USERPROFILE '.claude\plugins\installed_plugins.json'
     }
     if (-not $CodexDir) {
-        $CodexDir = Join-Path $env:USERPROFILE '.codex'
+        $CodexDir = Get-SetupCodexHome
     }
 
     $pkgInfo = Get-SetupPackageInfo -PackageRoot $PackageRoot
@@ -722,24 +729,26 @@ function Get-SetupAgentStatus {
 
     $agents = [System.Collections.Generic.List[object]]::new()
 
-    # 1. Claude Code
+    # Legacy installation: removal only
     $claudeCmd = Resolve-SetupCliPath -Name 'claude'
     $claudeInfo = Get-SetupClaudePluginInfo -ClaudePluginsFile $ClaudePluginsFile
     $claudeInstalled = [bool]$claudeInfo.Installed
     $claudeVersion = [string]$claudeInfo.Version
-    $agents.Add([pscustomobject]@{
-        Id               = 'claude'
-        DisplayName      = 'Claude Code'
-        AppDetected      = [bool]$claudeCmd
-        PluginInstalled  = $claudeInstalled
-        InstalledVersion = $claudeVersion
-        TargetVersion    = $targetVersion
-        NeedsUpdate      = (& $testNeedsUpdate $claudeInstalled $claudeVersion $targetVersion)
-        CanInstall       = [bool]$claudeCmd
-        CanUninstall     = [bool]$claudeCmd -and $claudeInstalled
-        Detail           = if ($claudeCmd) { $claudeCmd } else { 'claude CLI not found' }
-        DocsUrl          = 'https://code.claude.com/docs/en/setup'
-    })
+    if ($claudeInstalled) {
+        $agents.Add([pscustomobject]@{
+            Id               = 'claude'
+            DisplayName      = 'Claude Code (deprecated / 非推奨)'
+            AppDetected      = [bool]$claudeCmd
+            PluginInstalled  = $claudeInstalled
+            InstalledVersion = $claudeVersion
+            TargetVersion    = $targetVersion
+            NeedsUpdate      = $false
+            CanInstall       = $false
+            CanUninstall     = [bool]$claudeCmd -and $claudeInstalled
+            Detail           = if ($claudeCmd) { $claudeCmd } else { 'claude CLI not found' }
+            DocsUrl          = ''
+        })
+    }
 
     # 2. Codex
     $codexCmd = Resolve-SetupCliPath -Name 'codex'
@@ -753,7 +762,7 @@ function Get-SetupAgentStatus {
         PluginInstalled  = $codexInstalled
         InstalledVersion = $codexVersion
         TargetVersion    = $targetVersion
-        NeedsUpdate      = (& $testNeedsUpdate $codexInstalled $codexVersion $targetVersion)
+        NeedsUpdate      = ((& $testNeedsUpdate $codexInstalled $codexVersion $targetVersion) -or ($codexVersion -eq $targetVersion -and -not $codexInfo.Complete))
         CanInstall       = [bool]$codexCmd
         CanUninstall     = [bool]$codexCmd -and $codexInstalled
         Detail           = if ($codexCmd) { $codexCmd } else { 'codex CLI not found' }
@@ -863,7 +872,7 @@ function Get-SetupUpgradePrompt {
     $verLabel = if ($TargetVersion) { "v$TargetVersion" } else { 'latest' }
     $lines = [System.Collections.Generic.List[string]]::new()
     foreach ($ag in @($OutdatedAgents)) {
-        if (-not $ag) { continue }
+        if (-not $ag -or $ag.Id -eq 'claude') { continue }
         $name = if ($ag.PSObject.Properties.Name -contains 'DisplayName' -and $ag.DisplayName) { [string]$ag.DisplayName } else { [string]$ag.Id }
         $oldVer = if ($ag.PSObject.Properties.Name -contains 'InstalledVersion' -and $ag.InstalledVersion) { "v$($ag.InstalledVersion)" } else { 'old' }
         $lines.Add("- $name ($oldVer -> $verLabel)")
@@ -878,7 +887,7 @@ VRChat のアバター改変プラグイン「dsh-vrc-unity-supporter」を最�
 $targetBlock
 
 【お願いしたいこと】
-1. 今使っている AI アプリ（DeepSeek Harness / Claude Code / Codex / Antigravity）に合わせて、プラグインを $verLabel へ更新してください。
+1. 今使っている AI アプリ（DeepSeek Harness / Codex / Antigravity）に合わせて、プラグインを $verLabel へ更新してください。Codex はこの ZIP のセットアップ画面で直接更新し、同梱版と撮影機能を確認してください。
 2. 更新後、導入されたバージョンが $verLabel になっていることを確認してください。
 3. 完了したら、新しいセッション（会話）を開始すれば反映される旨を案内してください。
 
@@ -893,7 +902,7 @@ Targets detected:
 $targetBlock
 
 Steps:
-1. Update the plugin to $verLabel for the AI app I am currently using (DeepSeek Harness, Claude Code, Codex, or Antigravity).
+1. Update the plugin to $verLabel for my AI app. For Codex use this ZIP’s direct installer and verify the installed version and SNAP.
 2. Verify that the installed plugin version is now $verLabel.
 3. Let me know once it is ready so I can start a new session.
 
@@ -911,7 +920,7 @@ function Install-SetupPluginForAgent {
         [Parameter(Mandatory = $true)]
         [string]$PackageRoot,
         [ValidateSet('github', 'local')]
-        [string]$SourceMode = 'github',
+        [string]$SourceMode = 'local',
         [string]$AntigravityTargetDir,
         [string]$ClaudeExe,
         [string]$ClaudePluginsFile,
@@ -940,90 +949,42 @@ function Install-SetupPluginForAgent {
             }
         }
         'claude' {
-            $claudeBin = $ClaudeExe
-            if (-not $claudeBin) {
-                $claudeBin = Resolve-SetupCliPath -Name 'claude'
-            }
-            if (-not $claudeBin) {
-                return [pscustomobject]@{ Success = $false; Message = 'claude CLI not found'; NextStepKey = 'claude'; Output = '' }
-            }
-            if (-not $ClaudePluginsFile) {
-                $ClaudePluginsFile = Join-Path $env:USERPROFILE '.claude\plugins\installed_plugins.json'
-            }
-            $beforeClaude = Get-SetupClaudePluginInfo -ClaudePluginsFile $ClaudePluginsFile
-            $pluginSpec = "$($script:SetupPackageName)@$($script:SetupPackageName)"
-
-            if ($beforeClaude.Installed) {
-                $r1 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'marketplace', 'update', $script:SetupPackageName) -LogCallback $LogCallback
-                if ($r1.ExitCode -ne 0) {
-                    $rAdd = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'marketplace', 'add', $sourceArg) -LogCallback $LogCallback
-                    if ($rAdd.ExitCode -ne 0) {
-                        return [pscustomobject]@{ Success = $false; Message = $r1.Output; NextStepKey = 'claude'; Output = $r1.Output }
-                    }
-                }
-                $r2 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'update', $pluginSpec) -LogCallback $LogCallback
-                if ($r2.ExitCode -ne 0) {
-                    $r2 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'install', $pluginSpec) -LogCallback $LogCallback
-                }
-            } else {
-                $r1 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'marketplace', 'add', $sourceArg) -LogCallback $LogCallback
-                if ($r1.ExitCode -ne 0) {
-                    $rUpd = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'marketplace', 'update', $script:SetupPackageName) -LogCallback $LogCallback
-                    if ($rUpd.ExitCode -ne 0) {
-                        return [pscustomobject]@{ Success = $false; Message = $r1.Output; NextStepKey = 'claude'; Output = $r1.Output }
-                    }
-                }
-                $r2 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'install', $pluginSpec) -LogCallback $LogCallback
-                if ($r2.ExitCode -ne 0 -or $r2.Output -match 'already installed|plugin update') {
-                    $r2 = Invoke-SetupProcess -FilePath $claudeBin -Arguments @('plugin', 'update', $pluginSpec) -LogCallback $LogCallback
-                }
-            }
-
-            if ($r2.ExitCode -ne 0) {
-                return [pscustomobject]@{
-                    Success     = $false
-                    Message     = $r2.Output
-                    NextStepKey = 'claude'
-                    Output      = $r2.Output
-                }
-            }
-
-            $afterClaude = Get-SetupClaudePluginInfo -ClaudePluginsFile $ClaudePluginsFile
-            if ($afterClaude.Installed -and $afterClaude.Version -and $targetVersion) {
-                $cmp = Compare-SetupVersion -VersionA $afterClaude.Version -VersionB $targetVersion
-                if ($null -ne $cmp -and $cmp -lt 0) {
-                    $staleMsg = "Claude Code plugin remained at v$($afterClaude.Version) (expected v$targetVersion). Run: claude plugin update $pluginSpec"
-                    return [pscustomobject]@{
-                        Success     = $false
-                        Message     = $staleMsg
-                        NextStepKey = 'claude'
-                        Output      = $r2.Output
-                    }
-                }
-            }
-
-            return [pscustomobject]@{
-                Success     = $true
-                Message     = if ($beforeClaude.Installed) { "Claude Code plugin updated to v$targetVersion." } else { 'Claude Code plugin installed.' }
-                NextStepKey = 'claude'
-                Output      = $r2.Output
-            }
+            return [pscustomobject]@{ Success = $false; Message = 'Claude Code is deprecated. Installation and updates are disabled.'; NextStepKey = ''; Output = '' }
         }
         'codex' {
             $codexBin = Resolve-SetupCliPath -Name 'codex'
             if (-not $codexBin) {
                 return [pscustomobject]@{ Success = $false; Message = 'codex CLI not found'; NextStepKey = 'codex'; Output = '' }
             }
-            $r1 = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'marketplace', 'add', $sourceArg) -LogCallback $LogCallback
-            if ($r1.ExitCode -ne 0) {
-                $r1 = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'marketplace', 'upgrade', $script:SetupPackageName) -LogCallback $LogCallback
+            $name = $script:SetupPackageName
+            $codexHome = Get-SetupCodexHome
+            if ($SourceMode -eq 'local') {
+                if (-not (Test-SetupCodexBundle $resolvedRoot $targetVersion)) {
+                    return [pscustomobject]@{ Success = $false; Message = 'Incomplete Codex/SNAP bundle.'; Output = '' }
+                }
+                # Keep the registration stable across ZIP versions and extraction locations.
+                $sourceArg = Join-Path $codexHome "local-marketplaces\$name"
+                if (Test-Path -LiteralPath $sourceArg) {
+                    $old = Get-SetupPackageInfo -PackageRoot $sourceArg
+                    if ($old.Name -ne $name) { throw "Different package at $sourceArg" }
+                    if ((Compare-SetupVersion $old.Version $targetVersion) -gt 0) {
+                        throw "A newer local marketplace exists at $sourceArg"
+                    }
+                }
+                $copy = Copy-SetupPackageDirectory -PackageRoot $resolvedRoot -TargetDir $sourceArg -Label 'Codex marketplace' -LogCallback $LogCallback
+                if (-not $copy.Success) { return $copy }
             }
-            return [pscustomobject]@{
-                Success     = ($r1.ExitCode -eq 0)
-                Message     = if ($r1.ExitCode -eq 0) { 'Codex marketplace added. Enable "VRChat Avatar (Unity)" in Codex Plugins.' } else { $r1.Output }
-                NextStepKey = 'codex'
-                Output      = $r1.Output
+            $reg = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'marketplace', 'add', $sourceArg) -LogCallback $LogCallback
+            if ($reg.ExitCode -ne 0) {
+                return [pscustomobject]@{ Success = $false; Message = $reg.Output; NextStepKey = 'codex'; Output = $reg.Output }
             }
+            $install = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'add', "$name@$name") -LogCallback $LogCallback
+            $installed = Join-Path $codexHome "plugins\cache\$name\$name\$targetVersion"
+            $ok = $install.ExitCode -eq 0 -and (Test-SetupCodexBundle $installed $targetVersion)
+            $message = if ($ok) { "Codex v$targetVersion + SNAP verified. Start a new thread." }
+                elseif ($install.ExitCode -ne 0) { $install.Output }
+                else { "Could not verify Codex v$targetVersion and SNAP at $installed" }
+            return [pscustomobject]@{ Success = $ok; Message = $message; NextStepKey = 'codex'; Output = $install.Output }
         }
         'dsh' {
             if (-not $ForceDsh) {
@@ -1132,10 +1093,15 @@ function Uninstall-SetupPluginForAgent {
             if (-not $codexBin) {
                 return [pscustomobject]@{ Success = $false; Message = 'codex CLI not found'; Output = '' }
             }
+            $selector = "$($script:SetupPackageName)@$($script:SetupPackageName)"
+            $removed = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'remove', $selector) -LogCallback $LogCallback
+            if ($removed.ExitCode -ne 0) {
+                return [pscustomobject]@{ Success = $false; Message = $removed.Output; Output = $removed.Output }
+            }
             $res = Invoke-SetupProcess -FilePath $codexBin -Arguments @('plugin', 'marketplace', 'remove', $script:SetupPackageName) -LogCallback $LogCallback
             return [pscustomobject]@{
                 Success = ($res.ExitCode -eq 0)
-                Message = if ($res.ExitCode -eq 0) { 'Removed Codex marketplace.' } else { $res.Output }
+                Message = if ($res.ExitCode -eq 0) { 'Removed Codex plugin and marketplace.' } else { $res.Output }
                 Output  = $res.Output
             }
         }
@@ -1393,7 +1359,7 @@ Windows の PC で、導入から最初の確認までを次の順に手伝っ�
 1. 次が入っているかを、コマンドで調べてください。
    Git / Python 3.10 以上 / Unity Hub と Unity 2022.3.22f1 / VCC または ALCOM
    足りないものは公式のダウンロード先を示し、私が入れるのを待ってください。
-2. 今使っているアプリ（DeepSeek Harness / Claude Code / Codex / Antigravity）に合わせてプラグインを入れてください。
+2. 今使っているアプリ（DeepSeek Harness / Codex / Antigravity）に合わせてプラグインを入れてください。Codex はこの ZIP の「GUI から直接プラグインを導入・更新・削除する」で同梱版を導入してください。
 3. 改変したい Unity プロジェクトのフォルダ（Assets と ProjectSettings があるフォルダ）を私に聞いてください。
 4. 最後に、そのフォルダで新しいセッションを始め「このプロジェクトのアバター構成を調べて」と送るよう案内してください。
 
@@ -1434,7 +1400,7 @@ I want to use the "dsh-vrc-unity-supporter" plugin for VRChat avatar editing on 
 Please guide me step by step from environment checks to plugin setup, waiting whenever I need to act:
 
 1. Check Git, Python 3.10+, Unity Hub & Unity 2022.3.22f1, and VCC or ALCOM. Show official download links for anything missing.
-2. Install the plugin for the AI app I am currently using (DeepSeek Harness, Claude Code, Codex, or Antigravity).
+2. Install the plugin for my AI app (DeepSeek Harness, Codex, or Antigravity). For Codex use the direct installation option in this ZIP.
 3. Ask me for my Unity avatar project folder (containing Assets and ProjectSettings).
 4. Tell me to start a new session in that folder and send: "Inspect the VRChat avatar setup in this Unity project."
 

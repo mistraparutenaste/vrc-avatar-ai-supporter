@@ -4,17 +4,21 @@
 
 このプラグインは、AI エージェントを使って VRChat のアバター改変を行うためのものです。
 
+**SNAP Avatar Photo Studio を無料同梱しています。** Unity 2022.3 のシーンを保存して閉じ、AI に「このアバターをピースで、背景を透過して撮影して」と依頼すると、初回導入から PNG の保存まで進められます。Unity で自分で操作する場合は **Tools → SNAP → Avatar Photo Studio** を開きます。[撮影と品質検査の手順](docs/SNAP-QA.md)
+
+Claude Code での操作は非推奨です。専用スキルの更新と新規導入を終了しました。既存のインストールは手動で削除できます。
+
 ## 導入方法
 
 ### セットアップ GUI を使う（おすすめ）
 
-[GitHub Releases](https://github.com/mistraparutenaste/vrc-avatar-ai-supporter/releases/latest) から最新版の ZIP（`dsh-vrc-unity-supporter-*.zip`）をダウンロードして展開し、フォルダ直下の **`Installer.bat`** をダブルクリックします。日本語／英語対応のセットアップウィザードが開き、画面の案内に沿って前提ツールのチェック（`winget` 対応ツールはワンクリック導入）、4 つの AI アプリへの導入・更新・削除、Unity プロジェクトの事前確認、最初のプロンプトコピーまで進められます（古いバージョンが導入済みの場合は自動でバージョンアップ画面が開きます）。
+[GitHub Releases](https://github.com/mistraparutenaste/vrc-avatar-ai-supporter/releases/latest) から最新版の ZIP（`dsh-vrc-unity-supporter-*.zip`）をダウンロードして展開し、フォルダ直下の **`Installer.bat`** をダブルクリックします。日本語／英語対応のセットアップウィザードが開き、画面の案内に沿って前提ツールのチェック（`winget` 対応ツールはワンクリック導入）、3 つの AI アプリへの導入・更新・削除、Unity プロジェクトの事前確認、最初のプロンプトコピーまで進められます（古いバージョンが導入済みの場合は自動でバージョンアップ画面が開きます）。
 
 ※ ZIP を展開する前に、ダウンロードした ZIP を右クリック → プロパティ →「許可する」にチェック → OK を押しておくとスムーズです。
 
 ### AI エージェントに任せる
 
-DSH、Claude Code、Codex、Antigravity のどれかのチャットに次の文章をそのまま貼り付けて送ってください。足りないものの確認、プラグインの導入、最初の確認までエージェントが順に案内します。
+DSH、Codex、Antigravity のどれかのチャットに次の文章をそのまま貼り付けて送ってください。足りないものの確認、プラグインの導入、最初の確認までエージェントが順に案内します。
 
 ```text
 VRChat のアバター改変に「dsh-vrc-unity-supporter」というプラグインを使いたいです。
@@ -25,13 +29,7 @@ Windows の PC で、導入から最初の確認までを次の順に手伝っ�
    Git / Python 3.10 以上 / Unity Hub と Unity 2022.3.22f1 / VCC または ALCOM
    足りないものは公式のダウンロード先を示し、私が入れるのを待ってください。
    あなたがインストールすることはしないでください。
-2. 今使っているアプリが DeepSeek Harness、Claude Code、Codex、Antigravity のどれかを確認し、プラグインを入れてください。
-   - Claude Code の場合（デスクトップアプリを含む）:
-     次の 2 つを PowerShell で実行してよいか私に聞いてから、実行してください。
-       claude plugin marketplace add mistraparutenaste/vrc-avatar-ai-supporter
-       claude plugin install dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
-     claude コマンドが見つからないときは、https://code.claude.com/docs/en/setup の
-     Windows 向けの手順を示し、私が入れるのを待ってください。
+2. 今使っているアプリが DeepSeek Harness、Codex、Antigravity のどれかを確認し、プラグインを入れてください。
    - Codex の場合:
      次を PowerShell で実行してよいか私に聞いてから、実行してください。
        codex plugin marketplace add mistraparutenaste/vrc-avatar-ai-supporter
@@ -78,38 +76,11 @@ GithubリポジトリURL：https://github.com/mistraparutenaste/vrc-avatar-ai-su
 
 </details>
 
-### Claude Code で導入する
-
-Claude Code は**Claude デスクトップアプリの Code タブ** とターミナル版のどちらでも使えます。
-
-**デスクトップアプリを使っている場合**
-
-1. PowerShell を開き、次の 2 つを順に実行します。
-
-   ```powershell
-   claude plugin marketplace add mistraparutenaste/vrc-avatar-ai-supporter
-   ```
-
-   ```powershell
-   claude plugin install dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
-   ```
-
-   「claude が見つからない」と表示されたら、[Claude Code のセットアップ](https://code.claude.com/docs/en/setup) の Windows 向けの手順で `claude` コマンドを入れてから、もう一度実行します。
-2. デスクトップアプリの **Code** タブで、Unity プロジェクトのフォルダを選んで新しいセッションを始めます。
-3. プロンプト欄の横の **+** → **Plugins** → **Manage plugins** に `dsh-vrc-unity-supporter` が表示され、有効になっていることを確認します。
-
-**ターミナル版を使っている場合**
-
-Unity プロジェクトのフォルダで Claude Code を開き、次を順に実行します。
-
-```text
-/plugin marketplace add mistraparutenaste/vrc-avatar-ai-supporter
-/plugin install dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
-```
-
-入れたあとに `/reload-plugins` を実行するか、新しいセッションを始めます。
-
 ### Codex で導入する
+
+ZIP 同梱版はセットアップ画面の「GUI から直接プラグインを導入・更新・削除する」を開き、Codex を選択します。ZIP 内のファイルからローカルのマーケットプレイスを登録し、導入先のバージョンと撮影機能を確認します。別の配布元が登録済みなら上書きせず停止します。
+
+GitHub 公開版を使う場合は以下の手順です。
 
 1. PowerShell を開き、次を実行してマーケットプレイスを追加します。
 
@@ -147,9 +118,9 @@ AI エージェントに任せる場合は、エージェントが確認しま�
 
 | 必要なもの | 準備すること |
 | --- | --- |
-| **DeepSeek Harness Desktop、Claude Code、Codex、Antigravity のどれか** | DSH は公式サイトの **Download Desktop → Windows (64-bit)** からインストールし、画面の案内に沿って初期設定を済ませます。Claude Code はデスクトップアプリかターミナル版を使います。Codex はアプリと `codex` コマンドを使います。Antigravity はデスクトップアプリ、IDE、CLI のいずれかを使います。[DSH 公式サイト](https://www.deepseek.com/en/harness/) · [Claude Code の概要](https://code.claude.com/docs/en/overview) · [Codex のドキュメント](https://developers.openai.com/codex/) · [Antigravity](https://antigravity.google/) |
+| **DeepSeek Harness Desktop、Codex、Antigravity のどれか** | DSH は公式サイトの **Download Desktop → Windows (64-bit)** からインストールし、画面の案内に沿って初期設定を済ませます。Codex はアプリと `codex` コマンドを使います。Antigravity はデスクトップアプリ、IDE、CLI のいずれかを使います。[DSH 公式サイト](https://www.deepseek.com/en/harness/) · [Codex のドキュメント](https://developers.openai.com/codex/) · [Antigravity](https://antigravity.google/) |
 | **Git for Windows** | 改変前の状態を記録し、あとで元に戻すために使います。記録は PC の中で完結します。 [Git のダウンロード](https://git-scm.com/install/win) |
-| **Python 3.10 以上** | アバターの構成を調べるために使います。インストール後、使っているアプリ（DSH、Claude Code、Codex、Antigravity）を開き直してください。 [Python の Windows 向けダウンロード](https://www.python.org/downloads/windows/) |
+| **Python 3.10 以上** | アバターの構成を調べるために使います。インストール後、使っているアプリ（DSH、Codex、Antigravity）を開き直してください。 [Python の Windows 向けダウンロード](https://www.python.org/downloads/windows/) |
 | **Unity Hub と Unity 2022.3.22f1** | Unity Hub で有効なライセンスを設定し、指定のバージョンでプロジェクトを開けることを確認します。 [VRChat 公式の Unity 導入案内](https://creators.vrchat.com/sdk/upgrade/current-unity-version/) |
 | **VCC または ALCOM とアバタープロジェクト** | 普段使っている管理アプリをどちらか一つ使います。作業対象は **VRChat SDK - Avatars** が導入済みで、Unity で開けるプロジェクトです。 [VCC のセットアップ](https://vcc.docs.vrchat.com/guides/getting-started/) · [ALCOM のダウンロード](https://vrc-get.anatawa12.com/alcom/) |
 
@@ -157,8 +128,8 @@ AI エージェントに任せる場合は、エージェントが確認しま�
 
 ## 試すこと
 
-1. 改変したい Unity プロジェクトのフォルダを開きます。`Assets`、`Packages`、`ProjectSettings` が並んでいるフォルダです。DSH・Antigravity ではワークスペースとして、Claude Code と Codex では作業フォルダとして開きます。
-2. DSH では、新しいセッションのプリセットを **VRChat Avatar**、モデルを **DeepSeek V4.1 Flash**、エフォートを **MAX** にします。Claude Code・Antigravity では新しいセッション、Codex では新しいスレッドを始めるだけです。
+1. 改変したい Unity プロジェクトのフォルダを開きます。`Assets`、`Packages`、`ProjectSettings` が並んでいるフォルダです。DSH・Antigravity ではワークスペースとして、Codex では作業フォルダとして開きます。
+2. DSH では、新しいセッションのプリセットを **VRChat Avatar**、モデルを **DeepSeek V4.1 Flash**、エフォートを **MAX** にします。Antigravity では新しいセッション、Codex では新しいスレッドを始めるだけです。
 3. チャットに次の一文を送ります。この段階では、プロジェクトのファイルを読むだけです。
 
    ```text
@@ -436,20 +407,18 @@ Quest でも使えるようにして。前髪としっぽの揺れは残した�
 
 ## 動作確認環境
 
-| 項目 | DSH | Claude Code | Codex | Antigravity |
-| --- | --- | --- | --- | --- |
-| アプリ | DeepSeek Harness Desktop（Windows） | Claude デスクトップアプリ | Codex アプリ | Antigravity |
-| モデル | DeepSeek V4.1 Flash（画面表示例 `DeepSeek-V41-Flash`） | Opus 5.5 | sol6.1 | Hydrogen |
-| エフォート（推論の強さ） | `MAX` | 中以上 | 中 | default |
+| 項目 | DSH | Codex | Antigravity |
+| --- | --- | --- | --- |
+| アプリ | DeepSeek Harness Desktop（Windows） | Codex アプリ | Antigravity |
+| モデル | DeepSeek V4.1 Flash（画面表示例 `DeepSeek-V41-Flash`） | sol6.1 | Hydrogen |
+| エフォート（推論の強さ） | `MAX` | 中 | default |
 
 上記以外の組み合わせでの動作は確認していません。
 
 ## 困ったとき
 
 - **VRChat Avatar が表示されない**。Plugins でプラグインが入っていることを確認し、DSH で新しいセッションを作ります。
-- **Claude Code でスキルが使われない**。デスクトップアプリでは **+** → **Plugins** → **Manage plugins**、ターミナル版では `/plugin` で、`dsh-vrc-unity-supporter` が有効になっているか確認します。そのうえで新しいセッションを始めます（ターミナル版は `/reload-plugins` でも可）。
-- **「claude が見つからない」と表示される**。[Claude Code のセットアップ](https://code.claude.com/docs/en/setup) の Windows 向けの手順で `claude` コマンドを入れ、PowerShell を開き直します。
-- **Codex でスキルが使われない**。Codex のアプリの **Plugins** で **VRChat Avatar (Unity)** がインストールされているか確認し、新しいスレッドを始めます。最新版にするには `codex plugin marketplace upgrade dsh-vrc-unity-supporter` を実行します。
+- **Codex でスキルが使われない**。Codex のアプリの **Plugins** で **VRChat Avatar (Unity)** がインストールされているか確認し、新しいスレッドを始めます。ZIP 版は新しい ZIP のセットアップ画面から更新します。GitHub 版は `codex plugin marketplace upgrade dsh-vrc-unity-supporter` の後、`codex plugin add dsh-vrc-unity-supporter@dsh-vrc-unity-supporter` で再導入します。
 - **Codex で Unity の実行が途中で止まる**。初回のコンパイルには数分かかります。Unity がまだ動いていることがあるので、チャットで「Unity がまだ動いているか確認して」と頼んでから、もう一度頼んでください。
 - **Antigravity でスキルが使われない**。`%USERPROFILE%\.gemini\config\plugins\dsh-vrc-unity-supporter\.antigravity-plugin\plugin.json` が置かれていることと、Antigravity の **Plugins**（Customizations）で **VRChat Avatar (Unity)** が有効になっていることを確認し、新しい会話を始めます。
 - **プロジェクトが見つからない**。使っているアプリで開いているフォルダに `Assets` と `ProjectSettings` があるか確認します。
@@ -464,7 +433,7 @@ Quest でも使えるようにして。前髪としっぽの揺れは残した�
 <details>
 <summary>メンテナー向けのテストと公開手順</summary>
 
-Windows で `python -B -m unittest discover -s tests -v` を実行すると、読み取り、衣装トグル、色違い、体型、小物、Blender の CLI の回帰テストを実行できます（Unity・Blender・PhotoCraft は偽物を使うので不要です）。Unity 2022.3.22f1 が入っている PC では、`templates/Editor/` のヘルパーを Unity の DLL に対してコンパイルするテストも動きます（無い PC では skip）。GitHub では push と PR のたびに `.github/workflows/ci.yml` が Windows と Python 3.10 / 3.13 で同じテストと `verify-package.ps1` を回します。Claude Code 版のマニフェストは `claude plugin validate . --strict` で確認できます。版を上げるときは `package.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.antigravity-plugin/plugin.json` を揃えます（`verify-package.ps1` が照合します）。Codex 版はマニフェストが `.codex-plugin/plugin.json`、マーケットプレイスが `.agents/plugins/marketplace.json`、入口スキルが `codex/skills/vrc-avatar/` です。Antigravity 版はネイティブマニフェストが `.antigravity-plugin/plugin.json`（ルート直下に `plugin.json` は置かない）、入口ルールが `rules/AGENTS.md` です。共有スキルは `skills/` にあり、Claude Code 用の入口スキル（`claude/skills/vrc-avatar/`）、Codex 用の入口スキル、Antigravity 用の入口ルール（`rules/AGENTS.md`）は、いずれも全スキルへの案内を載せます。配布用の ZIP（GitHub Releases 等）は、コミットしてから `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-release.ps1` で `dist/release/` に作ります（ZIP の中の説明は `release/00_README_JA.txt`）。独自の Editor スクリプトを使う場合は `templates/Editor/` のヘルパーを `Assets/DSH/Editor/` に配置します。`templates/AGENTS.template.md` は任意のプロジェクトメモです。
+Windows で `python -B -m unittest discover -s tests -v` を実行すると、読み取り、衣装トグル、色違い、体型、小物、Blender の CLI の回帰テストを実行できます（Unity・Blender・PhotoCraft は偽物を使うので不要です）。Unity 2022.3.22f1 が入っている PC では、`templates/Editor/` のヘルパーを Unity の DLL に対してコンパイルするテストも動きます（無い PC では skip）。GitHub では push と PR のたびに `.github/workflows/ci.yml` が Windows と Python 3.10 / 3.13 で同じテストと `verify-package.ps1` を回します。版を上げるときは `package.json`、`.codex-plugin/plugin.json`、`.antigravity-plugin/plugin.json` を揃えます（`verify-package.ps1` が照合します）。Codex 版はマニフェストが `.codex-plugin/plugin.json`、マーケットプレイスが `.agents/plugins/marketplace.json`、入口スキルが `codex/skills/vrc-avatar/` です。Antigravity 版はネイティブマニフェストが `.antigravity-plugin/plugin.json`（ルート直下に `plugin.json` は置かない）、入口ルールが `rules/AGENTS.md` です。共有スキルは `skills/` にあり、Codex 用の入口スキル、Antigravity 用の入口ルール（`rules/AGENTS.md`）は、いずれも全スキルへの案内を載せます。配布用の ZIP（GitHub Releases 等）は、コミットしてから `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-release.ps1` で `dist/release/` に作ります（ZIP の中の説明は `release/00_README_JA.txt`）。独自の Editor スクリプトを使う場合は `templates/Editor/` のヘルパーを `Assets/DSH/Editor/` に配置します。`templates/AGENTS.template.md` は任意のプロジェクトメモです。
 
 ```powershell
 npm login
@@ -486,5 +455,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish.ps1
 
 ## ライセンス
 
-MIT。サードパーティの扱いは [THIRD-PARTY.md](THIRD-PARTY.md) を参照してください。
+本体は MIT。無料同梱の SNAP には[専用の利用規約](templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE)が適用され、利用者による再配布・転売は禁止です。サードパーティの扱いは [THIRD-PARTY.md](THIRD-PARTY.md) を参照してください。
 本パッケージは VRChat Inc. / Unity Technologies / 各 VPM パッケージ作者とは無関係です。

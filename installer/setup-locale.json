@@ -24,7 +24,7 @@
       "viewTerms": "内容を確認",
       "startButton": "クリックしてはじめる",
       "termsTitle": "利用規約と免責事項",
-      "termsBody": "【ライセンスと免責事項】\n・本プラグインは MIT ライセンスで無償公開されています。\n・無保証であり、使用によって生じた損害について作者は責任を負いません。\n・改変作業の前に、Unity プロジェクトのバックアップを取ることを強く推奨します。\n\n【AI エージェントと外部サービスについて】\n・本プラグイン自体は無料ですが、利用する AI エージェント（Claude Code / Codex / DeepSeek Harness / Antigravity）のプラン・API 利用料は別途かかります。\n・本プラグインにはアバターや衣装などの素材は含まれません。各素材の利用規約に従ってご利用ください。\n・本ツールは VRChat Inc.、Unity Technologies、各パッケージ作者様とは関係ありません。"
+      "termsBody": "【ライセンスと免責事項】\n・本体は MIT ライセンスです。無料同梱の SNAP は独自規約（templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE）に従い、再配布・転売は禁止です。\n・無保証であり、使用によって生じた損害について作者は責任を負いません。\n・改変作業の前に、Unity プロジェクトのバックアップを取ることを強く推奨します。\n\n【AI エージェントと外部サービスについて】\n・本プラグイン自体は無料ですが、利用する AI エージェント（Codex / DeepSeek Harness / Antigravity）のプラン・API 利用料は別途かかります。\n・本プラグインにはアバターや衣装などの素材は含まれません。各素材の利用規約に従ってご利用ください。\n・本ツールは VRChat Inc.、Unity Technologies、各パッケージ作者様とは関係ありません。"
     },
     "env": {
       "heading": "セットアップをはじめましょう",
@@ -155,7 +155,7 @@
       "viewTerms": "Read Terms",
       "startButton": "Click to Get Started",
       "termsTitle": "Terms of Use & Disclaimer",
-      "termsBody": "[License & Disclaimer]\n- This plugin is free open-source software under the MIT License.\n- It is provided AS-IS with no warranty; the author is not liable for any damage.\n- Please back up your Unity project before making avatar edits.\n\n[AI Agents & Third Parties]\n- The plugin itself is free, but AI agent plans / API usage (Claude Code, Codex, DeepSeek Harness, Antigravity) are separate.\n- No avatar or outfit assets are included. Follow each asset creator's terms.\n- Not affiliated with VRChat Inc., Unity Technologies, or third-party package authors."
+      "termsBody": "[License & Disclaimer]\n- The supporter is MIT licensed. Free bundled SNAP has separate terms in templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE. No resale or redistribution of SNAP.\n- It is provided AS-IS with no warranty; the author is not liable for any damage.\n- Please back up your Unity project before making avatar edits.\n\n[AI Agents & Third Parties]\n- The plugin itself is free, but AI agent plans / API usage (Codex, DeepSeek Harness, Antigravity) are separate.\n- No avatar or outfit assets are included. Follow each asset creator's terms.\n- Not affiliated with VRChat Inc., Unity Technologies, or third-party package authors."
     },
     "env": {
       "heading": "Let's Start Setup",

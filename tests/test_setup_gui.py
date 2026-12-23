@@ -411,12 +411,14 @@ class SetupGuiTests(unittest.TestCase):
             self.assertEqual(by_id["dsh"]["InstalledVersion"], "0.22.0")
             self.assertEqual(by_id["claude"]["InstalledVersion"], "0.21.0")
             self.assertEqual(by_id["codex"]["InstalledVersion"], "0.20.0")
-            for aid in ("antigravity", "dsh", "claude", "codex"):
+            self.assertFalse(by_id["claude"]["NeedsUpdate"])
+            self.assertFalse(by_id["claude"]["CanInstall"])
+            for aid in ("antigravity", "dsh", "codex"):
                 self.assertTrue(by_id[aid]["PluginInstalled"], f"{aid} should be installed")
                 self.assertTrue(by_id[aid]["NeedsUpdate"], f"{aid} should need update")
                 self.assertEqual(by_id[aid]["TargetVersion"], cur_ver)
             outdated_ids = {a["Id"] for a in out["OutdatedAgents"]}
-            self.assertEqual(outdated_ids, {"antigravity", "dsh", "claude", "codex"})
+            self.assertEqual(outdated_ids, {"antigravity", "dsh", "codex"})
 
             self.assertFalse(data["latest"]["HasOutdated"])
             self.assertEqual(len(data["latest"]["OutdatedAgents"]), 0)
@@ -443,8 +445,8 @@ class SetupGuiTests(unittest.TestCase):
             self.assertIn("0.24.1", text)
             self.assertIn("Antigravity", text)
             self.assertIn("0.23.0", text)
-            self.assertIn("Claude Code", text)
-            self.assertIn("0.21.0", text)
+            self.assertNotIn("Claude Code", text)
+            self.assertNotIn("0.21.0", text)
         self.assertNotEqual(data["ja"], data["en"])
 
     def test_xaml_contains_upgrade_slide_controls(self):
@@ -506,6 +508,13 @@ class SetupGuiTests(unittest.TestCase):
 
             with zipfile.ZipFile(zip_path, "r") as zf:
                 names = zf.namelist()
+                self.assertFalse(any("claude" in n.lower() for n in names))
+                snap = "Script/templates/SNAP/Mistral/AvatarPhotoStudio/"
+                for item in ("LICENSE", "Editor/DshSnap.cs", "Editor/PhotoStudioWindow.cs", "Poses/02_ピース.anim.meta"):
+                    self.assertIn(snap + item, names)
+                expected = {snap + "Poses/" + p.name for p in
+                            (ROOT / "templates/SNAP/Mistral/AvatarPhotoStudio/Poses").glob("*.anim")}
+                self.assertEqual({n for n in names if n.startswith(snap) and n.endswith(".anim")}, expected)
                 top_levels = {n.split("/")[0] for n in names}
                 self.assertEqual(top_levels, {"Script", "Installer.bat", "りーどみー.txt"})
 
@@ -549,105 +558,57 @@ class SetupGuiTests(unittest.TestCase):
             )
             self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
 
-    def test_claude_update_runs_plugin_update_when_already_installed(self):
-        pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-        target_ver = pkg["version"]
-        with tempfile.TemporaryDirectory(prefix="dsh_claude_upd_") as tmp:
-            base = Path(tmp)
-            plugins_json = base / "installed_plugins.json"
-            plugins_json.write_text(
-                json.dumps({
-                    "version": 2,
-                    "plugins": {
-                        "dsh-vrc-unity-supporter@dsh-vrc-unity-supporter": [
-                            {"version": "0.9.2", "installPath": str(base / "cache")}
-                        ]
-                    },
-                }),
-                encoding="utf-8",
-            )
-            calls_log = base / "claude_calls.txt"
-            update_helper = base / "update_claude.ps1"
-            update_helper.write_text(
-                f"Set-Content -LiteralPath '{plugins_json}' -Encoding UTF8 -Value '"
-                + json.dumps({
-                    "version": 2,
-                    "plugins": {
-                        "dsh-vrc-unity-supporter@dsh-vrc-unity-supporter": [
-                            {"version": target_ver}
-                        ]
-                    },
-                })
-                + "'\n",
-                encoding="utf-8",
-            )
-            fake_claude = base / "claude.cmd"
-            fake_claude.write_text(
-                "@echo off\r\n"
-                f"echo %*>>\"{calls_log}\"\r\n"
-                "if \"%1 %2 %3\"==\"plugin marketplace add\" (\r\n"
-                "  echo Cannot add marketplace: already exists\r\n"
-                "  exit /b 1\r\n"
-                ")\r\n"
-                "if \"%1 %2 %3\"==\"plugin marketplace update\" (\r\n"
-                "  echo Successfully updated marketplace\r\n"
-                "  exit /b 0\r\n"
-                ")\r\n"
-                "if \"%1 %2\"==\"plugin install\" (\r\n"
-                f"  echo Plugin is already installed - the marketplace now offers {target_ver} installed 0.9.2; run claude plugin update\r\n"
-                "  exit /b 0\r\n"
-                ")\r\n"
-                "if \"%1 %2\"==\"plugin update\" (\r\n"
-                f"  powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{update_helper}\"\r\n"
-                "  echo Successfully updated plugin\r\n"
-                "  exit /b 0\r\n"
-                ")\r\n"
-                "exit /b 0\r\n",
-                encoding="ascii",
-            )
+    def test_codex_local_setup_checks_the_installed_version_and_photo_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            # No changes to the real Codex home. Simulate a successful CLI returning a stale or incomplete cache.
+            script = f"""
+. '{INSTALLER / 'setup-core.ps1'}'
+$env:CODEX_HOME = '{tmp}'
+$pkg = Get-SetupPackageInfo -PackageRoot '{ROOT}'
+$name = $pkg.Name
+$target = Join-Path $env:CODEX_HOME "plugins/cache/$name/$name/$($pkg.Version)"
+$source = Join-Path $env:CODEX_HOME "local-marketplaces/$name"
+$calls = New-Object 'System.Collections.Generic.List[string]'
+function Resolve-SetupCliPath {{ 'codex.exe' }}
+function Copy-SetupPackageDirectory {{ [pscustomobject]@{{Success=$true}} }}
+function Invoke-SetupProcess {{
+    param($FilePath, $Arguments, $LogCallback)
+    $calls.Add(($Arguments -join ' '))
+    [pscustomobject]@{{ExitCode=0; Output='ok'}}
+}}
+function Install-Fixture {{ Install-SetupPluginForAgent -AgentId codex -PackageRoot '{ROOT}' }}
+$empty = Install-Fixture
+foreach ($rel in @('.codex-plugin/plugin.json','package.json','tools/unity_snap.py',
+        'templates/SNAP/Mistral/AvatarPhotoStudio/Editor/DshSnap.cs',
+        'templates/SNAP/Mistral/AvatarPhotoStudio/Editor/PhotoStudioWindow.cs')) {{
+    $dest = Join-Path $target $rel
+    $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
+    Copy-Item -LiteralPath (Join-Path '{ROOT}' $rel) -Destination $dest
+}}
+$missing = Install-Fixture
+$null = [IO.Directory]::CreateDirectory((Join-Path $target 'skills/vrc-photo'))
+Copy-Item -LiteralPath '{ROOT / 'skills/vrc-photo/SKILL.md'}' -Destination (Join-Path $target 'skills/vrc-photo/SKILL.md')
+$good = Install-Fixture
+Set-Content -LiteralPath (Join-Path $target 'package.json') -Value '{{"version":"0.27.0"}}'
+$stale = Install-Fixture
+@{{ empty=$empty.Success; missing=$missing.Success; good=$good.Success; stale=$stale.Success; calls=$calls; path=$source }} | ConvertTo-Json
+"""
+            run = run_ps(script)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data = json.loads(run.stdout)
+            self.assertEqual([data[k] for k in ("empty", "missing", "good", "stale")], [False, False, True, False])
+            self.assertEqual(data["calls"][0], "plugin marketplace add " + data["path"])
+            self.assertEqual(data["calls"][1], "plugin add dsh-vrc-unity-supporter@dsh-vrc-unity-supporter")
 
-            res = run_ps(
-                f". '{INSTALLER / 'setup-core.ps1'}'\n"
-                f"$r = Install-SetupPluginForAgent -AgentId 'claude' -PackageRoot '{ROOT}' -SourceMode 'github' -ClaudeExe '{fake_claude}' -ClaudePluginsFile '{plugins_json}'\n"
-                f"$after = Get-SetupClaudePluginInfo -ClaudePluginsFile '{plugins_json}'\n"
-                "@{ result = $r; after = $after } | ConvertTo-Json -Depth 5 -Compress\n"
-            )
-            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            data = json.loads(res.stdout)
-            self.assertTrue(data["result"]["Success"], data)
-            self.assertEqual(data["after"]["Version"], target_ver)
-            calls_text = calls_log.read_text(encoding="utf-8")
-            self.assertIn("plugin update dsh-vrc-unity-supporter@dsh-vrc-unity-supporter", calls_text)
-
-    def test_claude_update_reports_failure_if_version_remains_outdated(self):
-        with tempfile.TemporaryDirectory(prefix="dsh_claude_stale_") as tmp:
-            base = Path(tmp)
-            plugins_json = base / "installed_plugins.json"
-            plugins_json.write_text(
-                json.dumps({
-                    "version": 2,
-                    "plugins": {
-                        "dsh-vrc-unity-supporter@dsh-vrc-unity-supporter": [
-                            {"version": "0.9.2"}
-                        ]
-                    },
-                }),
-                encoding="utf-8",
-            )
-            fake_claude = base / "claude.cmd"
-            fake_claude.write_text(
-                "@echo off\r\n"
-                "echo no-op\r\n"
-                "exit /b 0\r\n",
-                encoding="ascii",
-            )
-            res = run_ps(
-                f". '{INSTALLER / 'setup-core.ps1'}'\n"
-                f"Install-SetupPluginForAgent -AgentId 'claude' -PackageRoot '{ROOT}' -SourceMode 'github' -ClaudeExe '{fake_claude}' -ClaudePluginsFile '{plugins_json}' | ConvertTo-Json -Compress\n"
-            )
-            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            data = json.loads(res.stdout)
-            self.assertFalse(data["Success"], f"must fail when version stayed outdated: {data}")
+    def test_deprecated_claude_cannot_install_or_update(self):
+        res = run_ps(
+            f". '{INSTALLER / 'setup-core.ps1'}'\n"
+            f"Install-SetupPluginForAgent -AgentId 'claude' -PackageRoot '{ROOT}' | ConvertTo-Json -Compress\n"
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        data = json.loads(res.stdout)
+        self.assertFalse(data["Success"])
+        self.assertIn("deprecated", data["Message"])
 
     def test_install_ps1_uses_latest_for_npm_and_updates_from_local_source_path(self):
         pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
