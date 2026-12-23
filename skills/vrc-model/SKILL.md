@@ -74,3 +74,7 @@ Unity が DshMeshImporter.cs を取り込むと、モデルは GameObject とし
 ```json
 {"name":"DemonHorns","asset":"Assets/DSH/Models/DemonHorns.dshmesh","mode":"bone","bone":"Head","origin":"bone","position":[0,0.12,0]}
 ```
+
+## 作成中と書き出し後の検査
+
+作成途中の .blend と書き出した .fbx または .dshmesh に `python -B "<pkg>/tools/blender_model.py" qa "<file>"` を実行する。元ファイルは変更しない。三角形数の指定があれば `--max-triangles N`、既知のハッシュとの照合には `--sha256 <hex>` を使う。エラーは修正して再検査し、開口部・ウェイト・UV 等の警告は用途に照らして判断する。正面・側面とポーズ変更時の見た目を確認し、未確認項目と残した警告の理由を伝える。

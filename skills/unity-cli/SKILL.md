@@ -81,7 +81,7 @@ Unity がプロジェクトを開いている間は、別プロセスから同�
 # 良い例: バックグラウンドで回してログを追う
 ```
 
-DSH ではジョブ機能（`tool-jobs`）、Claude Code では Bash / PowerShell ツールのバックグラウンド実行で回し、ログを tail する。
+DSH ではジョブ機能（`tool-jobs`）で回し、ログを tail する。
 Codex ではコマンドのタイムアウトを長め（10 分程度）に指定する。タイムアウトしても Unity が動き続けていることがあるので、もう一度起動する前に `Get-Process Unity` と `<project>\.dsh\runs` の最新のログを確かめる。同じプロジェクトで Unity を 2 つ起動しない。
 初回起動は Library 生成で特に遅い。2 回目以降は速い。
 

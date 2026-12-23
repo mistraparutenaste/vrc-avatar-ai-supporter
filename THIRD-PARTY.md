@@ -34,3 +34,6 @@ distributed with this package.
 
 This package is not affiliated with VRChat Inc., Unity Technologies, or any VPM
 package author. VRChat and Unity are trademarks of their respective owners.
+
+## SNAP Avatar Photo Studio 1.0.0
+Copyright (c) 2026 Mistral. 同梱版は無料で利用できます。SNAP には独自の[利用規約](templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE)と[表記](templates/SNAP/Mistral/AvatarPhotoStudio/THIRD_PARTY_NOTICES.md)が適用されます。

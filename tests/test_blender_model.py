@@ -11,7 +11,7 @@ import test_unity_workflow as base  # noqa: E402
 TUBE = {"shape": "tube", "points": [[0, 0, 0], [0, -0.05, 0]]}
 
 FAKE_BLENDER = r'''
-import json, sys
+import json, os, sys
 args = sys.argv[sys.argv.index("--") + 1:]
 command, request_path, result_path = args
 request = json.load(open(request_path, encoding="utf-8"))
@@ -20,6 +20,8 @@ with open(sys.argv[0] + ".calls", "a", encoding="utf-8") as calls:
 if command == "inspect":
     result = {"ok": True, "meshes": [{"name": "Body"}], "armatures": [],
               "asked": {k: request[k] for k in ("shapes", "filter") if k in request}}
+    if request.get("qa"):
+        result["quality"] = [{"mesh": "Body", "triangles": 12, "degenerateFaces": int(os.getenv("FAIL_QA", 0))}]
 else:
     with open(request["output"], "w", encoding="utf-8") as fbx:
         fbx.write("fbx " + request["kind"] + " " + json.dumps(request.get("parts", []))[:40])
@@ -136,7 +138,19 @@ class BlenderModelTests(unittest.TestCase):
         refused = self.build(env=env)
         self.assertIn("changed outside this tool", json.loads(refused.stdout)["error"])
         self.assertEqual(fbx.read_text(), "edited by hand")
-        self.assertEqual(calls.read_text().split(), ["make", "make"])
+        self.assertEqual(calls.read_text().split(), ["make", "inspect", "make", "inspect"])
+
+    def test_failed_reimport_keeps_previous_model_and_receipt(self):
+        env, _ = self.fake_blender()
+        self.recipe(kind="make", parts=[{"shape": "cube"}])
+        result = self.json_output(self.build(env=env))
+        files = [self.project / result["output"], self.project / ".dsh/models/Ribbon.json"]
+        before = [p.read_bytes() for p in files]
+        self.recipe(kind="make", parts=[{"shape": "sphere"}])
+        failed = self.build(env=dict(env, FAIL_QA="1"))
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("degenerateFaces", failed.stdout)
+        self.assertEqual(before, [p.read_bytes() for p in files])
 
     def test_fit_passes_the_source_avatar_and_shapes_and_tracks_the_source_file(self):
         env, calls = self.fake_blender()
@@ -154,7 +168,7 @@ class BlenderModelTests(unittest.TestCase):
         self.assertEqual(self.json_output(self.cli("blender_model.py", "list"))["models"][0]["fbx"], "current")
         source.write_text("source changed\n")
         self.assertEqual(self.json_output(self.cli("blender_model.py", "list"))["models"][0]["fbx"], "stale")
-        self.assertEqual(calls.read_text().split(), ["fit"])
+        self.assertEqual(calls.read_text().split(), ["fit", "inspect"])
 
     def test_make_on_the_avatar_passes_placement_and_tracks_the_avatar_file(self):
         env, calls = self.fake_blender()
@@ -175,7 +189,7 @@ class BlenderModelTests(unittest.TestCase):
         self.assertEqual(self.json_output(self.cli("blender_model.py", "list"))["models"][0]["fbx"], "current")
         avatar.write_text("avatar changed\n")
         self.assertEqual(self.json_output(self.cli("blender_model.py", "list"))["models"][0]["fbx"], "stale")
-        self.assertEqual(calls.read_text().split(), ["make"])
+        self.assertEqual(calls.read_text().split(), ["make", "inspect"])
 
     def test_fit_scale_is_automatic_unless_a_number_is_given(self):
         env, calls = self.fake_blender()

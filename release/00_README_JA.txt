@@ -1,7 +1,11 @@
 VRChat Avatar (Unity) - dsh-vrc-unity-supporter  版 {{VERSION}}
 ====================================================================
 
-AI エージェント（DeepSeek Harness / Claude Code / Codex / Antigravity）に、VRChat アバターの
+SNAP を無料同梱。AI に「アバターを撮影して」と依頼できます。
+手動操作は導入後に Unity の Tools → SNAP → Avatar Photo Studio を開きます。
+手順は Script/docs/SNAP-QA.md を参照してください。Claude Code は非推奨で更新対象外です。
+
+AI エージェント（DeepSeek Harness / Codex / Antigravity）に、VRChat アバターの
 改変を手伝わせるためのプラグインです。Unity を開かずにプロジェクトを調べ、
 変更は Unity の Editor スクリプトで適用し、結果を確認します。アップロードはしません。
 
@@ -24,7 +28,7 @@ AI エージェント（DeepSeek Harness / Claude Code / Codex / Antigravity）�
 --------------------------------------------------------------------
 
   ・AI エージェントのアプリ（どれか 1 つ）
-      DeepSeek Harness Desktop / Claude Code / Codex / Antigravity
+      DeepSeek Harness Desktop / Codex / Antigravity
   ・Git for Windows
   ・Python 3.10 以上
   ・Unity Hub と Unity 2022.3.22f1（ライセンスを有効にしたもの）
@@ -49,7 +53,7 @@ AI エージェント（DeepSeek Harness / Claude Code / Codex / Antigravity）�
 展開したフォルダにある Installer.bat をダブルクリックすると、日本語／英語の
 スライド式ウィザードが開き、次の準備を順番に進められます。
   1. パソコンの必須ツール確認（Git / Python / Blender 等はボタンから自動導入）
-  2. お使いの AI アプリ（Claude Code / Codex / Antigravity / DSH）への導入・更新・削除
+  2. お使いの AI アプリ（Codex / Antigravity / DSH）への導入・更新・削除
   3. 改変したい Unity プロジェクトの事前チェック（読み取り専用）
   4. 最初にチャットへ送るプロンプトのコピー
 
@@ -72,17 +76,13 @@ AI エージェント（DeepSeek Harness / Claude Code / Codex / Antigravity）�
   ※ install.cmd はインターネット（npm）から公開版を取得します。
     この ZIP より新しい版が入ることがあります。
 
-[Claude Code]
-  PowerShell で次の 2 つを順に実行し、新しいセッションを始めます。
-
-    claude plugin marketplace add "<Scriptフォルダ>"
-    claude plugin install dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
-
 [Codex]
-  PowerShell で次を実行し、Codex のアプリを開き直して、
-  Plugins から「VRChat Avatar (Unity)」をインストールします。
+  ZIP 版は Installer.bat の「GUI から直接プラグインを導入・更新・削除する」から
+  Codex を選択すると、導入した版と SNAP の有無を検査できます。
+  別の配布元が登録されている場合は停止します。手動導入には次のコマンドを使います。
 
     codex plugin marketplace add "<Scriptフォルダ>"
+    codex plugin add dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
 
   ※ Codex 版は、モデル sol6.1・エフォート「中」で動作を確認しています。
 
@@ -113,11 +113,10 @@ AI エージェント（DeepSeek Harness / Claude Code / Codex / Antigravity）�
      前に置いたプラグインフォルダを丸ごと置き換えます（場所は変えないでください）。
   2. 使っているアプリに合わせて、PowerShell で次を実行します。
 
-  [Claude Code]
-    claude plugin marketplace update dsh-vrc-unity-supporter
-    claude plugin update dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
   [Codex]
-    codex plugin marketplace upgrade dsh-vrc-unity-supporter
+    ZIP 版は新しい Installer.bat の更新画面から操作します。
+    手動でローカル登録した場合は同じ場所の Script を更新後に次を実行します。
+    codex plugin add dsh-vrc-unity-supporter@dsh-vrc-unity-supporter
   [DeepSeek Harness]
     Plugins で dsh-vrc-unity-supporter を更新します。
   [Antigravity]
@@ -190,7 +189,8 @@ Modular Avatar 1.18.7、Avatar Optimizer 1.9.23）で確認したこと:
 ■ ライセンス・免責
 --------------------------------------------------------------------
 
-  ・MIT ライセンスです（LICENSE）。改変・再配布できます。
+  ・本体は MIT です。無料同梱の SNAP は独自規約で再配布・転売は禁止です。
+    Script/templates/SNAP/Mistral/AvatarPhotoStudio/LICENSE を参照してください。
   ・無保証です。使用によって生じた損害について、作者は責任を負いません。
   ・このプラグインは、VRChat Inc.、Unity Technologies、各パッケージの
     作者とは関係がありません。VRChat と Unity は各社の商標です。

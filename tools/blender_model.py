@@ -2,6 +2,7 @@
 """Build models in Assets/DSH/Models with Blender (FBX) or --backend dsh3d (static .dshmesh).
 
     inspect  list the meshes, armatures and humanoid bones of an FBX or .blend (read-only)
+    qa       reopen and validate an FBX, .blend or .dshmesh, optionally against a digest and triangle budget
     list     model recipes and status of FBX and DSH3D outputs
     build    run a model recipe: "make" (accessories from shapes, tubes, lathes and outlines) or "fit" (move an outfit onto the avatar's skeleton)
 
@@ -84,6 +85,8 @@ def run_blender(command, request, work):
     if not result:
         tail = (run.stderr.strip() or run.stdout.strip())[-2000:]
         raise WorkflowError(f"Blender returned no result (exit {run.returncode}). {tail}")
+    if run.returncode and result.get("ok"):
+        raise WorkflowError(f"Blender exited with code {run.returncode}. See {work / 'blender.log'}")
     if result.get("ok"):
         result.pop("trace", None)
     result["log"] = str(work / "blender.log")
@@ -367,6 +370,82 @@ def state(root, name, request, path):
 
 # --- commands -----------------------------------------------------------------------
 
+def qa_mesh(path):
+    """Recheck the serialized arrays with the actual exporter limits. Never repair on load."""
+    try:
+        import dsh3d
+    except ImportError as exc:
+        raise WorkflowError(str(exc)) from None
+    if path.stat().st_size > 16 * 1024 * 1024:
+        raise WorkflowError("DSH mesh exceeds 16 MiB.")
+    doc = read_result(path)
+    if (type(doc.get("version")) is not int or doc["version"] != 1 or
+            not isinstance(doc.get("parts"), list) or not 1 <= len(doc["parts"]) <= 16):
+        raise WorkflowError("Expected a version 1 .dshmesh with parts.")
+    parts, reports = [], []
+    for i, part in enumerate(doc["parts"]):
+        if not isinstance(part, dict) or not isinstance(part.get("color"), str):
+            raise WorkflowError(f"Invalid part {i}")
+        xyz, indices = part.get("xyz"), part.get("triangles")
+        if (not isinstance(xyz, list) or not isinstance(indices, list) or len(xyz) < 9 or len(indices) < 3
+                or not all(type(n) in (int, float) for n in xyz)
+                or not all(type(n) is int and 0 <= n < len(xyz) // 3 for n in indices)):
+            raise WorkflowError(f"Invalid vertex or triangle array in part {i}")
+        mesh = dsh3d.tm.Trimesh(vertices=dsh3d.np.asarray(xyz, dtype="float32").reshape(-1, 3),
+                                faces=dsh3d.np.asarray(indices).reshape(-1, 3), process=False)
+        parts.append((mesh, part["color"]))
+    dsh3d._encode(parts)
+    for i, (mesh, _) in enumerate(parts):
+        # Split vertices encode hard edges. Count geometric edges on identical positions.
+        vertices, unique = dsh3d.np.unique(mesh.vertices, axis=0, return_inverse=True)
+        mesh = dsh3d.tm.Trimesh(vertices=vertices,
+                                faces=unique.reshape(-1)[mesh.faces], process=False)
+        counts = dsh3d.np.bincount(mesh.edges_unique_inverse)
+        reports.append(dict(mesh=str(i), triangles=len(mesh.faces), openEdges=int(sum(counts == 1)),
+                            nonManifoldEdges=int(sum(counts > 2)), inconsistentNormals=not mesh.is_winding_consistent))
+    return {"ok": True, "file": str(path), "quality": reports}
+
+
+def assess(result, budget):
+    checks = result.get("quality", [])
+    errors = [] if checks else ["No meshes found."]
+    warnings = []
+    total = sum(c["triangles"] for c in checks)
+    if budget is not None and total > budget:
+        errors.append(f"{total} triangles exceed budget {budget}.")
+    for c in checks:
+        name = c["mesh"]
+        if not c["triangles"]:
+            errors.append(f"{name}: no faces")
+        for key in ("degenerateFaces", "invalidVertices"):
+            if c.get(key):
+                errors.append(f"{name}: {key}={c[key]}")
+        for key in ("openEdges", "nonManifoldEdges", "tinyFaces", "inconsistentNormals", "emptySlots",
+                    "ngons", "unweighted", "overFourWeights"):
+            if c.get(key):
+                warnings.append(f"{name}: {key}={c[key]}")
+        if c.get("uv") is False:
+            warnings.append(f"{name}: no UV map")
+    result.update(ok=not errors, triangles=total, errors=errors, warnings=warnings)
+    return result
+
+
+def qa_file(args):
+    path = Path(args.file)
+    if args.project and not path.is_absolute():
+        path = find_project(args.project) / path
+    if not path.is_file() or not path.stat().st_size:
+        raise WorkflowError("Missing or empty model.")
+    before = digest(path)
+    if args.sha256 and before != args.sha256.lower():
+        raise WorkflowError("Model digest differs from the expected SHA-256.")
+    result = qa_mesh(path) if path.suffix.lower() == ".dshmesh" else inspect_file(args)
+    if before != digest(path):
+        raise WorkflowError("Model changed during QA.")
+    result["sha256"] = before
+    return assess(result, args.max_triangles) if result.get("ok") else result
+
+
 def inspect_file(args):
     path = Path(args.file)
     if args.project and not path.is_absolute():
@@ -374,7 +453,7 @@ def inspect_file(args):
     if not path.is_file() or path.suffix.lower() not in SOURCES:
         raise WorkflowError(f"Give an existing .fbx or .blend file: {path}")
     with tempfile.TemporaryDirectory(prefix="dsh-blender-") as work:
-        request = {"file": str(path)}
+        request = {"file": str(path.resolve()), "qa": args.command == "qa"}
         if args.shapes:
             request.update(shapes=args.shapes, filter=args.filter)
         result = run_blender("inspect", request, Path(work))
@@ -472,31 +551,56 @@ def list_models(root):
 def build(root, args):
     if args.backend == "dsh3d":
         return build_mesh(root, args)
+    with toggle.workflow_lock(inside(root, ".dsh/blender.lock")):
+        return build_fbx(root, args)
+
+
+def build_fbx(root, args):
     request, path = load_recipe(root, args.model)
     output = output_path(root, args.model)
     current = state(root, args.model, request, path)
     if current == "edited":
         raise WorkflowError(f"{output.relative_to(root).as_posix()} was changed outside this tool. "
                             "Move it elsewhere (or delete it) before building again.")
+    previous = digest(output) if output.is_file() else None
+    inputs = inputs_digest(root, request, path)
     work = inside(root, f".dsh/runs/{uuid.uuid4().hex}")
     # Written outside Assets first, so an open Unity never imports a half-written file.
     partial = work / output.name
     request = dict(request, output=str(partial))
     if not args.no_preview:
         request["preview"] = str(work / "preview.png")
-    with toggle.workflow_lock(inside(root, ".dsh/blender.lock")):
-        result = run_blender(request["kind"], request, work)
-        if not result.get("ok"):
-            partial.unlink(missing_ok=True)
-            return result
-        if not partial.is_file():
-            raise WorkflowError("Blender did not write the FBX.")
-        output.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(partial, output)
-        receipt = {"model": args.model, "inputs": inputs_digest(root, request, path), "output": digest(output)}
-        receipt_file = receipt_path(root, args.model)
-        receipt_file.parent.mkdir(parents=True, exist_ok=True)
-        receipt_file.write_text(json.dumps(receipt), encoding="utf-8")
+    result = run_blender(request["kind"], request, work)
+    if not result.get("ok"):
+        partial.unlink(missing_ok=True)
+        return result
+    if not partial.is_file() or not partial.stat().st_size:
+        raise WorkflowError("Blender did not write a nonempty FBX.")
+    # Check both the authoring mesh and what an independent importer actually sees.
+    if "quality" in result:
+        original = assess({"quality": result["quality"]}, None)
+        if not original["ok"]:
+            return dict(original, error="Source mesh failed QA. Output unchanged.", log=result["log"])
+    exported = digest(partial)
+    inspection = run_blender("inspect", {"file": str(partial), "qa": True}, work / "qa")
+    if not inspection.get("ok"):
+        return inspection
+    qa = assess(inspection, None)
+    if not qa["ok"]:
+        return dict(qa, error="Reimported FBX failed QA. Output unchanged.")
+    result["exportQA"] = {k: qa[k] for k in ("ok", "triangles", "quality", "log")}
+    result.setdefault("warnings", []).extend(qa["warnings"])
+    if (inputs_digest(root, request, path) != inputs or digest(partial) != exported
+            or (digest(output) if output.exists() else None) != previous):
+        raise WorkflowError("Inputs or output changed during QA. Kept the existing FBX.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    receipt_file = receipt_path(root, args.model)
+    receipt_file.parent.mkdir(parents=True, exist_ok=True)
+    staged = work / "receipt.json"
+    staged.write_text(json.dumps(dict(model=args.model, inputs=inputs, output=exported)), encoding="utf-8")
+    os.replace(partial, output)
+    os.replace(staged, receipt_file)
+    result["sha256"] = exported
     result["output"] = output.relative_to(root).as_posix()
     result["next"] = ("Attach it with unity_accessory.py: mode 'armature' for a fitted outfit, "
                       "mode 'bone' with origin 'bone' for a made shape. Unity imports the FBX on its next run.")
@@ -515,6 +619,12 @@ def main():
     inspect_parser.add_argument("--project", default="")
     inspect_parser.add_argument("--shapes", default="", help="Also list the shape key names of this mesh")
     inspect_parser.add_argument("--filter", default="", help="With --shapes: only names containing this text")
+    qa = commands.add_parser("qa")
+    qa.add_argument("file")
+    qa.add_argument("--project", default="")
+    qa.add_argument("--max-triangles", type=int)
+    qa.add_argument("--sha256")
+    qa.set_defaults(shapes="")
     listing = commands.add_parser("list")
     listing.add_argument("--project", default=os.getcwd())
     builder = commands.add_parser("build")
@@ -525,14 +635,16 @@ def main():
     builder.add_argument("--no-preview", action="store_true", help="Skip generating a preview")
     args = parser.parse_args()
     try:
-        if args.command == "inspect":
+        if args.command == "qa":
+            output = qa_file(args)
+        elif args.command == "inspect":
             output = inspect_file(args)
         else:
             if not Path(args.project).is_dir():
                 raise WorkflowError(f"Project directory does not exist: {args.project}")
             root = find_project(args.project)
             output = list_models(root) if args.command == "list" else build(root, args)
-    except (WorkflowError, OSError, ValueError, SystemExit) as error:
+    except (WorkflowError, OSError, ValueError, OverflowError, SystemExit) as error:
         output = {"ok": False, "error": str(error)}
     print(json.dumps(toggle.bounded_output(output), ensure_ascii=False, separators=(",", ":")))
     return 0 if output["ok"] else 1

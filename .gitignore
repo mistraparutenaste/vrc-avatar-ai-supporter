@@ -13,3 +13,9 @@ dist/
 
 # Local store listing draft (kept out of git)
 release/LISTING.md
+
+# Deprecated Claude integrations remain local only.
+/.claude/
+/.claude-plugin/
+/claude/
+/CLAUDE.md

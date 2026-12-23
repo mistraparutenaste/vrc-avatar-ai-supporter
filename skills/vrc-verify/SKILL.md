@@ -121,3 +121,7 @@ AI はこのリストを出して、**ユーザーの確認を待つ**。代行�
 ```
 
 「未検証」を必ず書く。インストールや適用が通ったことは、動くことの証明ではない。
+
+## 成果物の検査
+
+Unity でインポートした後、変更した全ファイルを明示して `python -B "<pkg>/tools/unity_inspect.py" verify --project . "Assets/Avatar.unity" "Assets/Item.prefab"` を実行する。空ファイル、欠落・重複した GUID、未解決の YAML 参照を確認する。保存したシーンと Prefab の最終検査では Unity を閉じて同じコマンドに `--unity` を追加し、Unity の読込、スクリプト欠落、参照切れを確認する。初回は表示された `plannedPaths` を確認してから `--prepare` を付ける。未解決 GUID はパッケージキャッシュも調べる。警告も失敗扱いにするなら `--strict`。モデルは `blender_model.py qa` で再読込する。SNAP の写真は `vrc-photo` に従い PNG と構図を確認する。結果・警告・人に残る確認を分けて伝える。

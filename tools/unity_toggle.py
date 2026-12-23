@@ -73,6 +73,7 @@ LEGACY = {
     "DshOptimize.cs": (),  # added in 0.22.0
     "DshMeshImporter.cs": (),
     "DshAccessoryStyle.cs": (),
+    "DshVerify.cs": (),
 }
 HELPERS = tuple(LEGACY)
 LOCAL_IGNORE = b"/.dsh/"

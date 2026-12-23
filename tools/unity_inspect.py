@@ -3,11 +3,13 @@
 
 Commands:
   report      project summary: SDK packages, avatars, missing scripts, missing .meta
+  map         group assets by directory and locate scenes and models
+  verify      check saved deliverables and their Unity metadata
   index       export a GUID -> asset path index (defaults to an OS temp file)
   hierarchy   dump the object tree of a .prefab or .unity file
   refs        find files that reference a GUID
 
-Everything here is read-only. It never writes inside Assets/.
+Static inspections are read-only. Only verify --unity --prepare installs an Editor helper.
 """
 
 from __future__ import annotations
@@ -17,15 +19,16 @@ import json
 import os
 import re
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
-SKIP_DIRS = {
-    "Library", "Temp", "obj", "Logs", "Build", "Builds", "UserSettings",
-    ".git", ".dsh", "node_modules", "Recordings",
-}
+# Only walk Assets and Packages. Project-level cache names are valid inside them.
+SKIP_DIRS = {".git", ".dsh", "node_modules"}
 
 DOC_RE = re.compile(r"^--- !u!(\d+) &(-?\d+)(?: stripped)?\s*$", re.M)
-REF_RE = re.compile(r"\{fileID: (-?\d+)(?:, guid: ([0-9a-f]{32}))?(?:, type: \d+)?\}")
+REF_RE = re.compile(r"\{\s*fileID:\s*(-?\d+)(?:\s*,\s*guid:\s*([0-9a-fA-F]{32}))?(?:\s*,\s*type:\s*\d+)?\s*\}")
+SERIALIZED = {".unity", ".prefab", ".mat", ".asset", ".anim", ".controller", ".overridecontroller",
+              ".playable", ".mask", ".physicmaterial", ".physicsmaterial2d", ".rendertexture", ".preset"}
 SCRIPT_GUID_RE = re.compile(r"m_Script: \{fileID: -?\d+, guid: ([0-9a-f]{32})")
 PREFAB_GUID_RE = re.compile(r"m_SourcePrefab: \{fileID: -?\d+, guid: ([0-9a-f]{32})")
 GUID_RE = re.compile(r"^guid: ([0-9a-f]{32})\s*$", re.M)
@@ -493,6 +496,133 @@ def vpm_inventory(root: Path) -> tuple[dict[str, str], list[str], str | None]:
     return packages, sources, lock
 
 
+def cmd_map(args) -> int:
+    root = find_project(args.project, search_children=True)
+    groups = defaultdict(Counter)
+    examples = defaultdict(list)
+    kinds = {".unity": "scene", ".prefab": "prefab", ".fbx": "model", ".blend": "model",
+             ".dshmesh": "model", ".mat": "material", ".anim": "animation", ".controller": "animation",
+             ".png": "texture", ".jpg": "texture", ".psd": "texture", ".cs": "script"}
+    for asset in sorted(iter_assets(root)):
+        suffix = asset.suffix.lower()
+        rel = asset.relative_to(root)
+        if suffix == ".meta" or args.filter.casefold() not in rel.as_posix().casefold():
+            continue
+        folder = "/".join(rel.parts[:min(len(rel.parts) - 1, args.depth + 1)])
+        kind = kinds.get(suffix, "other")
+        groups[folder][kind] += 1
+        if kind in ("scene", "model", "prefab"):
+            examples[folder].append((("scene", "model", "prefab").index(kind), rel.as_posix()))
+    folders = sorted(groups, key=lambda k: (-groups[k]["scene"], -groups[k]["prefab"], k))
+    rows = [{"directory": k, "counts": groups[k], "examples": [p for _, p in sorted(examples[k])[:3]]}
+            for k in folders[:args.limit]]
+    print(compact_json(dict(project=str(root), directories=rows, total=len(groups),
+                            truncated=len(rows) < len(groups))))
+    return 0
+
+
+def verify_yaml(rel, text, owners, errors, warnings):
+    ids = set()
+    for _, file_id, body in script_docs(text):
+        if not file_id or file_id in ids:
+            errors.append(f"{rel}: invalid or duplicate document fileID {file_id}")
+        ids.add(file_id)
+        if not re.match(r"\s*[\w.]+:\s*\S", body):
+            errors.append(f"{rel}: empty or malformed document {file_id}")
+    if not ids:
+        errors.append(f"{rel}: no Unity YAML documents")
+        return
+    refs, local = set(), set()
+    for match in REF_RE.finditer(text):
+        if match[2]:
+            refs.add(match[2].lower())
+        elif match[1] != "0":
+            local.add(int(match[1]))
+    for missing in sorted(local - ids):
+        errors.append(f"{rel}: missing local fileID {missing}")
+    for guid in sorted(refs - BUILTIN_GUIDS - {"0" * 32}):
+        if not owners.get(guid):
+            warnings.append(f"{rel}: unresolved GUID {guid} (check package cache in Unity)")
+        elif len(owners[guid]) > 1:
+            errors.append(f"{rel}: multiple assets for GUID {guid}")
+
+
+def verify_import(root, files, prepare):
+    # Lazy import: the other command-line helpers depend on this module.
+    import unity_toggle as toggle
+    rel = Path("Assets/DSH/Editor/DshVerify.cs")
+    try:
+        dest = toggle.inside(root, rel)
+        if dest != root / rel:
+            raise toggle.WorkflowError("Redirected verification helper path.")
+        source = toggle.TEMPLATES / "Editor" / rel.name
+        helpers = []
+        if dest.exists():
+            if dest.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
+                raise toggle.WorkflowError("Modified DshVerify.cs. No overwrite.")
+        elif not prepare:
+            return dict(ok=False, status="setup-required", plannedPaths=[rel.as_posix()],
+                        error="Review plannedPaths, then rerun with --unity --prepare.")
+        else:
+            helpers.append((rel, source.read_bytes(), None))
+        with toggle.workflow_lock(toggle.inside(root, ".dsh/outfit.lock")):
+            before = {f: toggle.digest(root / f) for f in files}
+            proc, result, log = toggle.run_task(root, dict(files=files), helpers, "Run", "Verify",
+                                                "verify", "DshVerify")
+            if any(not (root / f).is_file() or toggle.digest(root / f) != before[f] for f in files):
+                return dict(ok=False, error="A checked asset changed during Unity import.", log=str(log))
+            if proc.returncode or result.get("ok") is not True or result.get("task") != "Verify":
+                return dict(ok=False, error=result.get("error") or toggle.run_error(proc), log=str(log))
+            return dict(ok=True, log=str(log))
+    except (toggle.WorkflowError, OSError) as exc:
+        return dict(ok=False, error=str(exc))
+
+
+def cmd_verify(args) -> int:
+    root = find_project(args.project)
+    owners = defaultdict(list)
+    for meta in iter_assets(root):
+        if meta.suffix.lower() == ".meta":
+            guid = GUID_RE.search(read_text(meta, 4096))
+            if guid and meta.with_suffix("").exists():
+                owners[guid[1]].append(meta.relative_to(root).as_posix())
+    errors, warnings, checked = [], [], []
+    for item in args.files:
+        path = (root / item).resolve()
+        if (not path.is_relative_to(root / "Assets") or path.suffix.lower() == ".meta"
+                or not path.is_file() or not path.stat().st_size):
+            errors.append(f"Expected a nonempty asset under Assets: {item}")
+            continue
+        rel = path.relative_to(root).as_posix()
+        checked.append(rel)
+        m = GUID_RE.search(read_text(path.with_name(path.name + ".meta"), 4096))
+        if not m or m[1] == "0" * 32:
+            errors.append(f"{rel}: missing or invalid .meta GUID")
+        elif not owners.get(m[1]):
+            errors.append(f"{rel}: not indexed; cannot verify GUID")
+        elif len(owners[m[1]]) > 1:
+            errors.append(f"{rel}: ambiguous GUID {m[1]}")
+        header = read_text(path, 16).lstrip("\ufeff")
+        if not header.startswith("%YAML") and path.suffix.lower() not in SERIALIZED:
+            continue
+        if not header.startswith("%YAML") or path.stat().st_size > 32 * 1024 * 1024:
+            warnings.append(f"{rel}: references not checked (binary or over 32 MiB)")
+            continue
+        verify_yaml(rel, read_text(path), owners, errors, warnings)
+    extra = {}
+    if args.unity and not errors:
+        live = verify_import(root, checked, args.prepare)
+        extra["unity"] = live
+        if not live["ok"]:
+            errors.append(live["error"])
+            if live.get("status"):
+                extra.update(status=live["status"], plannedPaths=live["plannedPaths"])
+    ok = not errors and not (args.strict and warnings)
+    print(compact_json(dict(ok=ok, checked=checked, errors=errors[:100], warnings=warnings[:100],
+                            errorCount=len(errors), warningCount=len(warnings), **extra)))
+    return 0 if ok else 1
+
+
 def cmd_report(args) -> int:
     root = find_project(args.project, search_children=True)
     version = read_text(root / "ProjectSettings" / "ProjectVersion.txt").strip().splitlines()
@@ -683,6 +813,21 @@ def main(argv: list[str]) -> int:
     p_report.add_argument("project", nargs="?", default=os.getcwd())
     p_report.add_argument("--json", action="store_true")
     p_report.set_defaults(func=cmd_report)
+
+    mapping = sub.add_parser("map", help="group Assets and Packages by directory (JSON)")
+    mapping.add_argument("project", nargs="?", default=os.getcwd())
+    mapping.add_argument("--depth", type=int, choices=range(0, 9), default=2)
+    mapping.add_argument("--filter", default="", help="case-insensitive path fragment")
+    mapping.add_argument("--limit", type=int, choices=range(1, 201), metavar="1..200", default=40)
+    mapping.set_defaults(func=cmd_map)
+
+    verify = sub.add_parser("verify", help="check delivered Assets files, GUIDs and YAML references (JSON)")
+    verify.add_argument("files", nargs="+")
+    verify.add_argument("--project", default=os.getcwd())
+    verify.add_argument("--strict", action="store_true", help="fail on unresolved or unchecked references")
+    verify.add_argument("--unity", action="store_true", help="also load assets in a closed project's Unity Editor")
+    verify.add_argument("--prepare", action="store_true", help="allow installing DshVerify.cs with --unity")
+    verify.set_defaults(func=cmd_verify)
 
     p_index = sub.add_parser("index", help="build the GUID index")
     p_index.add_argument("project")

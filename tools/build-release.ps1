@@ -3,7 +3,7 @@
   Builds the distributable ZIP package for GitHub Releases and direct download.
 
 .DESCRIPTION
-  Copies the files a user needs (the plugin for DSH, Claude Code, Codex and Antigravity,
+  Copies the files a user needs (the plugin for DSH, Codex and Antigravity,
   its docs, the setup GUI and the DSH installer) into a Script/ folder inside the ZIP root,
   places an Installer.bat launcher and りーどみー.txt (from release/00_README_JA.txt with the
   version filled in) at the ZIP root, and zips them as
@@ -27,7 +27,7 @@ if (-not $OutDir) { $OutDir = Join-Path $root 'dist\release' }
 
 # What a user needs. Tests, CI, maintainer notes and local drafts stay out.
 $include = @(
-    '.claude-plugin', '.codex-plugin', '.antigravity-plugin', '.agents', 'claude', 'codex', 'rules',
+    '.codex-plugin', '.antigravity-plugin', '.agents', 'codex', 'rules',
     'skills', 'tools', 'templates', 'installer', 'docs', 'locale',
     'README.md', 'LICENSE', 'THIRD-PARTY.md', 'package.json',
     'cordis.patch.yml', 'icon.svg', 'install.cmd', 'setup.cmd'
@@ -37,7 +37,11 @@ $excludePrefixes = @('docs/superpowers/')
 
 function Invoke-Git {
     param([string[]]$Arguments)
-    $output = & git -C $root @Arguments
+    $oldEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+        $output = & git -c core.quotepath=false -C $root @Arguments
+    } finally { [Console]::OutputEncoding = $oldEncoding }
     if ($LASTEXITCODE -ne 0) { throw "git $($Arguments -join ' ') failed ($LASTEXITCODE)" }
     return $output
 }
@@ -69,7 +73,7 @@ $files = @(Invoke-Git (@('ls-files', '-co', '--exclude-standard', '--') + $inclu
         ($exclude -notcontains $f) -and -not (@($excludePrefixes | Where-Object { $f.StartsWith($_) }).Count -gt 0)
     } | Sort-Object -Unique
 $stage = Join-Path $env:TEMP ("dsh-release-" + [guid]::NewGuid().ToString('N'))
-$scriptRoot = Join-Path $stage 'Script'
+$null = [IO.Directory]::CreateDirectory($stage)
 # Entry names are kept here rather than cut from FullName: %TEMP% can be an 8.3 short path
 # (C:\Users\RUNNER~1\...) while Get-ChildItem reports the long one, which shifts the cut.
 $entries = New-Object System.Collections.Generic.List[object]
@@ -77,10 +81,7 @@ try {
     foreach ($rel in $files) {
         $source = Join-Path $root $rel
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }  # deleted in the working tree
-        $target = Join-Path $scriptRoot $rel
-        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)
-        Copy-Item -LiteralPath $source -Destination $target
-        $entries.Add(@($target, ('Script/' + $rel.Replace('\', '/'))))
+        $entries.Add(@($source, ('Script/' + $rel.Replace('\', '/'))))
     }
 
     # 4. Top-level Installer.bat (ASCII-only, CRLF) launching Script\installer\setup-gui.ps1.
